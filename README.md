@@ -1,8 +1,8 @@
 # 双屏动态壁纸
 
-两台显示器拼成一个鱼缸，或者展开一幅青绿山水长卷。两款壁纸都用 WebGL 实时绘制，图片已嵌入 HTML，下载后可以离线运行。
+把两台显示器拼成一个鱼缸，展开一幅青绿山水长卷，或看看太空空间站来往的飞船。三款壁纸都用 WebGL 实时绘制，图片已嵌入 HTML，下载后可以离线运行。
 
-**[下载两款壁纸（ZIP）](https://raw.githubusercontent.com/z7ping/dual-screen-wallpapers/main/dual-screen-wallpapers.zip)**
+**[下载三款壁纸（ZIP）](https://raw.githubusercontent.com/z7ping/dual-screen-wallpapers/main/dual-screen-wallpapers.zip)**
 
 ## 怎么用
 
@@ -23,3 +23,9 @@
 选择 `landscape.html`。飞鸟掠过山间，江面上有一条缓缓移动的帆船。这是一幅 AI 辅助创作的青绿山水场景。
 
 ![山间飞鸟和江上帆船](preview/landscape-wide.gif)
+
+## 太空空间站
+
+选择 `space-station.html`（V3）。空间站的圆环横跨两块屏幕，飞船沿不同航线从圆环前后经过。留意右侧的停靠口，还能看到飞船进出。
+
+![太空空间站与来往的飞船](preview/station-wide.gif)
