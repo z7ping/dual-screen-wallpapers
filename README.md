@@ -2,7 +2,7 @@
 
 两台显示器拼成一个鱼缸，或者展开一幅青绿山水长卷。两款壁纸都用 WebGL 实时绘制，图片已嵌入 HTML，下载后可以离线运行。
 
-**[下载两款壁纸（ZIP）](https://github.com/z7ping/dual-screen-wallpapers/raw/refs/heads/main/dual-screen-wallpapers.zip)**
+**[下载两款壁纸（ZIP）](https://raw.githubusercontent.com/z7ping/dual-screen-wallpapers/main/dual-screen-wallpapers.zip)**
 
 ## 怎么用
 
