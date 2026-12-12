@@ -10,7 +10,7 @@ foreach ($source in @('codex','claude')) {
     else { $events += 'PostToolUseFailure' }
     $hooks = [ordered]@{}
     foreach ($event in $events) {
-        $command = 'powershell.exe -NoProfile -NonInteractive -File "' + $script + '" -Source ' + $source + ' -StateDirectory "' + $dir + '"'
+        $command = 'powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -File "' + $script + '" -Source ' + $source + ' -StateDirectory "' + $dir + '"'
         $hooks[$event] = @(@{hooks=@(@{type='command';command=$command;timeout=5})})
     }
     $config = @{hooks=$hooks} | ConvertTo-Json -Depth 8

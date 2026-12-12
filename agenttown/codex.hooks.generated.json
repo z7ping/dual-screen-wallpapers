@@ -4,7 +4,7 @@
                                        {
                                            "hooks":  [
                                                          {
-                                                             "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                             "command":  "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
                                                              "timeout":  5,
                                                              "type":  "command"
                                                          }
@@ -15,7 +15,7 @@
                                            {
                                                "hooks":  [
                                                              {
-                                                                 "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                                 "command":  "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
                                                                  "timeout":  5,
                                                                  "type":  "command"
                                                              }
@@ -26,7 +26,7 @@
                                      {
                                          "hooks":  [
                                                        {
-                                                           "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                           "command":  "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
                                                            "timeout":  5,
                                                            "type":  "command"
                                                        }
@@ -37,7 +37,7 @@
                                       {
                                           "hooks":  [
                                                         {
-                                                            "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                            "command":  "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
                                                             "timeout":  5,
                                                             "type":  "command"
                                                         }
@@ -48,7 +48,7 @@
                                             {
                                                 "hooks":  [
                                                               {
-                                                                  "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                                  "command":  "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
                                                                   "timeout":  5,
                                                                   "type":  "command"
                                                               }
@@ -59,7 +59,7 @@
                                {
                                    "hooks":  [
                                                  {
-                                                     "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                     "command":  "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
                                                      "timeout":  5,
                                                      "type":  "command"
                                                  }
@@ -70,7 +70,7 @@
                                      {
                                          "hooks":  [
                                                        {
-                                                           "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                           "command":  "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
                                                            "timeout":  5,
                                                            "type":  "command"
                                                        }
@@ -81,7 +81,7 @@
                                     {
                                         "hooks":  [
                                                       {
-                                                          "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                          "command":  "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source codex -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
                                                           "timeout":  5,
                                                           "type":  "command"
                                                       }
