@@ -23,8 +23,9 @@ if (-not (@('codex.json','claude.json','agents.json') | Where-Object { Test-Path
 $mirror=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'mirror-state.ps1')).ProviderPath
 # Initial copy before registering. Leave the old collector and all old files untouched.
 & $mirror -SourceDirectory $src -StateDirectory $dst
-$exe=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$arguments='-NoProfile -NonInteractive -WindowStyle Hidden -File "{0}" -SourceDirectory "{1}" -StateDirectory "{2}" -LoopSeconds 55 -IntervalSeconds 2' -f $mirror,$src,$dst
+$exe=Join-Path $env:SystemRoot 'System32\conhost.exe'
+# conhost --headless: -WindowStyle Hidden still flashes a WT window ~2s on Win11 (measured).
+$arguments='--headless powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -File "{0}" -SourceDirectory "{1}" -StateDirectory "{2}" -LoopSeconds 55 -IntervalSeconds 2' -f $mirror,$src,$dst
 $action=New-ScheduledTaskAction -Execute $exe -Argument $arguments
 $trigger=New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
 $principal=New-ScheduledTaskPrincipal -UserId $sid -LogonType Interactive -RunLevel Limited
