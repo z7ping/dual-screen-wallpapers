@@ -30,6 +30,14 @@
 
 ![太空空间站与来往的飞船](preview/station-wide.gif)
 
+## [清明上河图](qingming-scroll/README.md)
+
+五艘船沿汴河往返，虹桥上的行人遇雨撑伞，入夜后酒楼和船舱次第亮灯。默认 15 分钟走过一昼夜。
+
+[下载独立壁纸](https://raw.githubusercontent.com/z7ping/dual-screen-wallpapers/main/qingming-scroll/qingming-scroll.html) · [查看四种场景和交互预览说明](qingming-scroll/README.md)。本作单独下载，未包含在上方三款壁纸的 ZIP 中。
+
+![汴河夜市与船灯](qingming-scroll/preview/night.jpg)
+
 ## AgentTown · AI Agent 动态壁纸
 
 - [原版 AgentTown](agenttown/README.md)：原有版本，继续独立使用。

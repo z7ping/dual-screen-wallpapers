@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>清明上河图 · 观卷</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;min-height:100svh;background:radial-gradient(ellipse at 50% 40%,#383228,#1e1c19 75%);color:#eeddb8;font-family:"Microsoft YaHei UI",sans-serif;display:grid;align-content:center;padding:3vw 3.5vw}
+header,footer,nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+h1{font:normal clamp(23px,2.2vw,42px) KaiTi,STKaiti,serif;letter-spacing:.18em;margin:0}
+h1:after{content:"汴京";display:inline-block;vertical-align:middle;letter-spacing:0;font:15px/1 KaiTi,serif;padding:4px 3px;background:#983e2a;border:1px solid #b96241;color:#ffdebb;writing-mode:vertical-rl}
+nav{gap:4px}
+button,a,label,footer{color:#cbb894;font:14px "Microsoft YaHei UI",sans-serif}
+button,a{border:1px solid transparent;background:none;padding:7px 12px;text-decoration:none;cursor:pointer;border-radius:3px}
+button:hover,a:hover{color:#fff0cc}
+button[aria-pressed=true],a{background:#dfbd7920;border-color:#ac8757;color:#ffe7b2}
+iframe{display:block;width:100%;aspect-ratio:32/9;border:0;outline:1px solid #937549;outline-offset:5px;box-shadow:0 15px 50px #0007;margin:clamp(24px,3vw,50px) 0}
+footer{font-size:13px;color:#b9a88a}
+input{accent-color:#bf8f57}
+</style>
+<header><h1>清明上河图</h1><nav aria-label="时间">
+<button data-mode="" aria-pressed="true">昼夜流转</button>
+<button data-mode="6.5">晨雾</button><button data-mode="12">晴昼</button>
+<button data-mode="17.5">黄昏</button><button data-mode="20">夜市</button><button data-mode="1">深夜</button>
+<button data-mode="real">本机时间</button></nav></header>
+<iframe title="清明上河图动态长卷"></iframe>
+<footer><span id="hint">一刻钟看尽汴京一日</span>
+<label>天气　<select id="weather"><option value="auto">自然变化</option><option value="rain">细雨</option><option value="clear">晴朗</option></select></label>
+<label><input id="high" type="checkbox"> 原生渲染分辨率</label>
+<a target="_blank" rel="noopener">单独打开画卷 ↗</a></footer>
+<script>
+const view=document.querySelector('iframe'),link=document.querySelector('a');
+const buttons=document.querySelectorAll('button');
+let mode='';
+function change(){
+ const url=new URL('qingming-scroll.html',location.href);
+ if(mode==='real')url.searchParams.set('clock','real');
+ else if(mode)url.searchParams.set('hour',mode);
+ url.searchParams.set('weather',document.querySelector('#weather').value);
+ if(document.querySelector('#high').checked)url.searchParams.set('quality','high');
+ view.src=link.href=url.href;
+ document.querySelector('#hint').textContent=mode==='real'?'按本机时钟变换天色':mode?'驻留此时 · 舟行人往如常':'一刻钟看尽汴京一日';
+}
+for(const b of buttons)b.onclick=()=>{
+ for(const other of buttons)other.setAttribute('aria-pressed',String(other===b));
+ mode=b.dataset.mode;change();
+};
+document.querySelector('select').onchange=document.querySelector('input').onchange=change;
+change();
+</script></html>
