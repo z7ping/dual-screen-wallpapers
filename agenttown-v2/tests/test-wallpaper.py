@@ -9,7 +9,7 @@ fixture = '''<script>
 const __now = new Date().toISOString();
 window.__rows = {'codex.json':{version:1,source:'codex',state:'working',updatedAt:__now},'claude.json':{version:1,source:'claude',state:'waiting',updatedAt:__now},'agents.json':{version:1,updatedAt:__now,sources:{orca:{state:'working',stamp:__now},pi:{state:'ready'},omp:{state:'idle'},dsh:{state:'missing'}}}};
 const __URL=URL;window.URL=class extends __URL{constructor(u,b){super(u,b==='about:blank'?'https://fixture.invalid/':b)}};
-window.fetch=async u=>{let n=u.pathname.split('/').pop();return {status:window.__rows[n]?200:404,ok:!!window.__rows[n],json:async()=>window.__rows[n]}};
+window.fetch=async u=>{let n=u.pathname.split('/').pop(),found=Object.hasOwn(window.__rows,n);return {status:found?200:404,ok:found,json:async()=>window.__rows[n]}};
 </script>'''
 
 def bounds(page):
@@ -46,6 +46,10 @@ with sync_playwright() as pw:
     page.evaluate('window.__rows["mirror-observations.json"].updatedAt=new Date(Date.now()-121000).toISOString()')
     page.wait_for_function('document.querySelector(\'[data-agent="codex"]\').dataset.state==="stale"')
     state(page,'codex','stale','absent')
+    # A 200 response containing null must block both Hook and group-file fallback.
+    page.evaluate('window.__rows["mirror-observations.json"]=null')
+    page.wait_for_function('document.querySelector("#mode").textContent.includes("镜像不可读")', timeout=6000)
+    state(page,'codex','offline','absent');state(page,'orca','offline','absent')
     page.evaluate('delete window.__rows["mirror-observations.json"]')
     page.wait_for_function('document.querySelector(\'[data-agent="codex"]\').dataset.state==="working"')
     # Timestamp provenance and two-line plaque rendering.

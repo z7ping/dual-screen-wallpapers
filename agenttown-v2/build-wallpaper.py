@@ -16,7 +16,8 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('--check', action='store_true'); args = p.parse_args()
     result = render(); target = ROOT / 'agenttown-v2.html'
     if args.check:
-        if not target.exists() or target.read_bytes() != result:
+        # Existing Windows checkouts may still use CRLF until the next checkout.
+        if not target.exists() or target.read_bytes().replace(b'\r\n', b'\n') != result:
             raise SystemExit('Standalone HTML is out of date; run build-wallpaper.py')
         print('Standalone HTML matches source assets.')
     else:

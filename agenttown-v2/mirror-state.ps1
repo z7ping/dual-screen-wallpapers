@@ -10,19 +10,61 @@ $dst = (Resolve-Path -LiteralPath $StateDirectory).ProviderPath
 if ($src -eq $dst) { throw 'Source and destination must be different.' }
 if (-not (Test-Path -LiteralPath (Join-Path $dst 'agenttown-v2.html') -PathType Leaf)) { throw 'Destination must contain agenttown-v2.html.' }
 # Original collector remains authoritative. Optional probes only publish their own observations and timestamps.
-$names = @('codex.json','claude.json','agents.json','hermes.json','workbuddy.json')
+# Keep the two-script installation self-contained. Match the renderer's slot defaults.
+$defaults = [ordered]@{
+    'upper-1' = @('codex','hook')
+    'upper-2' = @('claude','hook')
+    'upper-3' = @('hermes','optional')
+    'upper-4' = @('pi','poll')
+    'lower-1' = @('dsh','poll')
+    'lower-2' = @('omp','poll')
+    'lower-3' = @('workbuddy','optional')
+    'lower-4' = @('orca','poll')
+}
+$names = @('agents.json')
 $probes = @()
+$assignments = @{}
 $configPath = Join-Path $dst 'agenttown-config.json'
 if (Test-Path -LiteralPath $configPath -PathType Leaf) {
     try {
         $cfg = Get-Content -Raw -LiteralPath $configPath -Encoding UTF8 | ConvertFrom-Json
-        if ($cfg.version -ne 1 -or @($cfg.slots).Count -gt 8) { throw 'Invalid V2 configuration' }
-        foreach ($slot in @($cfg.slots)) {
-            if ($slot.enabled -eq $false -or $slot.id -notmatch '^[a-z0-9][a-z0-9_-]{0,39}$' -or $slot.id -in @('agents','probe-agents','agenttown-config','mirror-observations')) { continue }
-            if ($slot.source -eq 'probe') { $probes += $slot }
-            elseif ($slot.source -in @('hook','optional') -or -not $slot.source) { $names += ($slot.id + '.json') }
+        $numberTypes = @([int], [long], [double], [decimal])
+        if ($null -eq $cfg -or $cfg -is [array] -or $null -eq $cfg.version -or
+            $cfg.version.GetType() -notin $numberTypes -or $cfg.version -ne 1 -or
+            $cfg.slots -isnot [array] -or $cfg.slots.Count -gt 8) { throw 'Invalid V2 configuration' }
+        if ($null -ne $cfg.fps -and ($cfg.fps.GetType() -notin $numberTypes -or $cfg.fps -notin @(12,30,60))) { throw 'Invalid fps' }
+        foreach ($slot in $cfg.slots) {
+            $key = $slot.slot
+            if ($key -isnot [string] -or $key -cnotin $defaults.Keys -or $assignments.ContainsKey($key)) { throw 'Invalid or duplicate slot' }
+            $fields = $slot.PSObject.Properties.Name
+            if ('id' -cnotin $fields) { $slot | Add-Member NoteProperty id $defaults[$key][0] }
+            if ('source' -cnotin $fields) { $slot | Add-Member NoteProperty source $defaults[$key][1] }
+            if ($slot.id -isnot [string] -or $slot.id -cnotmatch '^[a-z0-9][a-z0-9_-]{0,39}\z' -or $slot.id -in @('agents','probe-agents','agenttown-config','mirror-observations')) { throw 'Invalid agent ID' }
+            if ($slot.source -isnot [string] -or $slot.source -cnotin @('hook','optional','poll','probe','local')) { throw 'Invalid source' }
+            if ('enabled' -cin $fields -and $slot.enabled -isnot [bool]) { throw 'Invalid enabled flag' }
+            if ('name' -cin $fields -and ($slot.name -isnot [string] -or -not $slot.name.Trim() -or $slot.name.Length -gt 32)) { throw 'Invalid agent name' }
+            $assignments[$key] = $slot
         }
-    } catch { Write-Warning ('Ignoring invalid V2 configuration: ' + $_.Exception.Message) }
+        $ids = @{}
+        foreach ($key in $defaults.Keys) {
+            $slot = $assignments[$key]
+            if ($slot.enabled -eq $false) { continue }
+            $id = if ($slot) { $slot.id } else { $defaults[$key][0] }
+            if ($ids.ContainsKey($id)) { throw 'Duplicate agent ID' }
+            $ids[$id] = $true
+        }
+    } catch {
+        $assignments = @{}
+        Write-Warning ('Ignoring invalid V2 configuration: ' + $_.Exception.Message)
+    }
+}
+foreach ($key in $defaults.Keys) {
+    $slot = $assignments[$key]
+    if ($slot.enabled -eq $false) { continue }
+    $id, $source = $defaults[$key]
+    if ($slot) { $id = $slot.id; $source = $slot.source }
+    if ($source -eq 'probe') { $probes += $slot }
+    elseif ($source -in @('hook','optional')) { $names += ($id + '.json') }
 }
 $names = @($names | Select-Object -Unique)
 function Write-Atomic([string]$path,[byte[]]$bytes) {

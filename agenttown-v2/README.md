@@ -56,6 +56,8 @@ Hook 的任务活动、工具和审批事件在 120 秒后过期；其他事件�
 - `poll`：从原版 `agents.json` 的 `sources[id]` 读取，不改变原采集器。
 - `probe`：由 V2 镜像任务读取用户明确配置的本地进程名和/或会话目录，独立写入 `probe-agents.json`；不刷新旧版 `agents.json` 的时间戳。每 10 秒探测一次，目录只检查当前层、最多 512 个文件的修改时间，不读取文件内容。文件近期活动只代表观察信号，进程存在只代表就绪。
 
+网页和镜像脚本都按 `slot` 继承默认值。例如 `{"slot":"upper-3","source":"probe","processName":"已核实的进程名"}` 会沿用 Hermes 的 ID 和名称。配置变更后，重新加载网页，并等待镜像任务下一次启动以读取新配置。
+
 例如，已在本机核实某个 Agent 的进程名称及会话目录后，可以按以下形式替换一个工位（名称、路径均为示例，必须换成你实际核实的值）：
 
 ```json
@@ -65,6 +67,8 @@ Hook 的任务活动、工具和审批事件在 120 秒后过期；其他事件�
 Hermes、WorkBuddy 的具体路径及 Hook 尚未实机核实，默认不自动探测。需要时按上述机制配置，避免硬编码猜测路径。
 
 ## 源文件与验收
+
+Windows 下运行 `python tests/test-mirror.py`，可在临时目录验证工位继承、禁用和配置错误回退。测试不注册计划任务。
 
 `wallpaper.template.html` 是可编辑源代码；`scene.webp`、`actors.webp`、`walkers.webp` 是底图和两组透明人物素材。`python build-wallpaper.py` 重新生成独立 HTML，`python build-wallpaper.py --check` 验证输出一致。
 
