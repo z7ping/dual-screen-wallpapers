@@ -3,7 +3,7 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#211a20;color:#f3e8dc;font:16px 'Microsoft YaHei',system-ui,sans-serif}
 #stage{position:absolute;left:50%;top:50%;width:2172px;height:724px;transform-origin:center;overflow:hidden;background:#211a20}
-#art,#fx{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}#fx{z-index:1}#stations{position:absolute;inset:0;z-index:2;pointer-events:none}
+#art,#fx{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}#art,#fx{filter:var(--scene-filter,none)}#fx{z-index:1}#stations{position:absolute;inset:0;z-index:2;pointer-events:none}
 .station{position:absolute;display:grid;grid-template-rows:18px 16px;gap:2px;width:204px;height:44px;padding:3px 9px;background:linear-gradient(110deg,#282025ed,#362b29d9);border:1px solid #a47e595c;border-radius:5px;box-shadow:0 2px 8px #140d1388,inset 0 1px #edcba218;color:#f7ecdd;white-space:nowrap}.station[hidden]{display:none}.station-head,.station-line{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}.name{font-weight:650;font-size:15px;line-height:18px;min-width:0;overflow:hidden;text-overflow:ellipsis}.source{font-size:10px;color:#e1c4a5;flex-shrink:0;letter-spacing:.3px}.status{display:flex;align-items:center;gap:5px;min-width:0;color:var(--state);font-size:12px;line-height:16px}.status span{min-width:0;overflow:hidden;text-overflow:ellipsis}.age{font-size:10px;color:#d6c6b6;flex-shrink:0;font-variant-numeric:tabular-nums}.dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none;opacity:var(--fresh,.9)}.station[data-active=true] .dot{box-shadow:0 0 7px currentColor}.station[data-active=true]{border-color:color-mix(in srgb,var(--state) 36%,#6d5542)}.station[data-actor=absent]{background:#2b2328d9;border-color:#8b70584d}.station[data-state=waiting]{border-color:#c69a56a0}
 #board{position:absolute;z-index:2;left:47px;top:101px;width:255px;height:166px;padding:5px 10px;color:#eee1d4;transform:perspective(900px) rotateY(7deg) rotateZ(3deg);transform-origin:left top}#board h1{font-size:21px;font-weight:650;margin:0 0 2px;letter-spacing:.6px;color:#f1d6b6;text-shadow:0 0 5px #eab87830}.sub{font-size:10px;color:#c2a88f;letter-spacing:1.6px}.summary{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin:10px 0 7px;padding:6px 0;border-top:1px solid #b69b7850;border-bottom:1px solid #b69b7850}.summary div{color:#e1cdb8;font-size:11px;line-height:1.25}.summary strong{display:block;font-size:21px;color:#f5ddbd;line-height:1.08;font-variant-numeric:tabular-nums}.note{font-size:10px;color:#d0bfae;line-height:1.3}#mode{position:absolute;z-index:3;right:30px;bottom:71px;font-size:12px;color:#e9cfae;background:#231d24da;border:1px solid #7b604b;padding:5px 10px;border-radius:5px}#mode[data-demo=true]{color:#f8d795;border-color:#edbd68}#asset-error{position:absolute;inset:110px 250px;display:none;place-content:center;text-align:center;z-index:4;background:#211a20;color:#f3dcc5;font-size:24px;line-height:1.8}#asset-error.on{display:grid}
 </style></head>
@@ -67,7 +67,14 @@ function mirrorEntry(snapshot,name,now){
 }
 const FPS_OPTIONS=new Set([12,30,60]);let animationFps=30;
 function validateFps(data){const fps=data?.fps??30;if(!FPS_OPTIONS.has(fps))throw Error('invalid fps');return fps}
+let visualOptions={ambient:true,dayCycle:true};
+function readVisualOptions(data){
+ const out={ambient:true,dayCycle:true};
+ for(const k of Object.keys(out)){if(data&&Object.hasOwn(data,k)){if(typeof data[k]!=='boolean')throw Error('invalid '+k);out[k]=data[k]}}
+ return out;
+}
 function validateConfig(data){
+ readVisualOptions(data);
  validateFps(data);
  const base=defaults.map(s=>({...s,enabled:true}));if(data===null)return base;
  if(!data||data.version!==1||!Array.isArray(data.slots)||data.slots.length>anchors.length)throw Error('config shape');
@@ -75,6 +82,9 @@ function validateConfig(data){
  const ids=base.filter(s=>s.enabled).map(s=>s.id);if(new Set(ids).size!==ids.length)throw Error('duplicate agent');return base;
 }
 // Use only validated observation timestamps, never render time as an event time.
+// Only known tool identifiers are translated; never render arbitrary adapter text, paths or arguments.
+const toolLabels=Object.freeze({Read:'读取文件',read:'读取文件',read_file:'读取文件',Write:'写入文件',write:'写入文件',write_file:'写入文件',Edit:'编辑文件',edit:'编辑文件',apply_patch:'修改文件',Bash:'终端命令',exec_command:'终端命令',bash:'终端命令',Grep:'搜索代码',grep:'搜索代码',Glob:'查找文件',glob:'查找文件',WebSearch:'网络搜索',WebFetch:'读取网页',web_search:'网络搜索',Agent:'子任务',Task:'子任务'});
+function toolDetail(key,name){return key==='tool'&&typeof name==='string'&&Object.hasOwn(toolLabels,name)?toolLabels[name]:null}
 function observation(s,data,now){
  const polled=['poll','probe'].includes(s.source);
  const key=polled?decodePoll(data,s.id,now):decodeHook(data,s.id,now);
@@ -87,7 +97,7 @@ function observation(s,data,now){
    if(key==='recent')return {key,stamp:validStamp(row.stamp,now),kind:'文件'};
    return {key,stamp:collector,kind:'检测'};
  }
- return {key,stamp:validStamp(data.updatedAt,now),kind:'事件'};
+ return {key,stamp:validStamp(data.updatedAt,now),kind:'事件',tool:toolDetail(key,data.toolName)};
 }
 function ageText(stamp,now){
  if(!Number.isFinite(stamp)||!Number.isFinite(now))return '';
@@ -104,9 +114,9 @@ function detailText(key,meta,now){
  return {missing:'未收到数据',offline:'读取失败',unknown:'信号不明',stale:'观测已过期',preview:'静态预览'}[key]||'';
 }
 function sourceText(s,key){return ['poll','probe'].includes(s.source)?key==='running'?'进程探测':'文件 / 进程':'Hook'}
-let slots=[],nodes=new Map(),states=new Map(),transition=new Map(),configError=false;
+let slots=[],nodes=new Map(),states=new Map(),transition=new Map(),arrival=new Map(),configError=false;
 function configure(config){
- slots=anchors.map(a=>({...a,...config.find(s=>s.slot===a.slot)}));nodes.clear();states.clear();transition.clear();$('stations').replaceChildren();
+ slots=anchors.map(a=>({...a,...config.find(s=>s.slot===a.slot)}));nodes.clear();states.clear();transition.clear();arrival.clear();$('stations').replaceChildren();
  for(const s of slots){
    const n=document.createElement('div');n.className='station';n.style.left=(s.x-102)+'px';n.style.top=(s.y-15)+'px';n.hidden=!s.enabled;n.dataset.slot=s.slot;n.dataset.agent=s.id;
    const head=document.createElement('div');head.className='station-head';
@@ -122,9 +132,10 @@ function set(s,result){
  const meta=typeof result==='string'?{key:result}:result||{key:'unknown'};
  let key=meta.key;if(!Object.hasOwn(status,key))key='unknown';
  const previous=states.get(s.slot)||'missing';
+ if(actorMode(key)==='absent')arrival.delete(s.slot);else if(actorMode(previous)==='absent'||(actorMode(previous)==='standby'&&actorMode(key)!=='standby'))arrival.set(s.slot,{at:performance.now(),from:actorMode(previous)});else if(actorMode(key)==='standby')arrival.delete(s.slot);
  if(['idle','ended','interrupted'].includes(key)&&['working','tool','waiting'].includes(previous))transition.set(s.slot,performance.now());else if(key!==previous)transition.delete(s.slot);
  states.set(s.slot,key);const [label,color]=status[key],v=nodes.get(s.slot);
- v.label.textContent=label;v.source.textContent=sourceText(s,key);v.age.textContent=detailText(key,meta,Date.now());
+ v.label.textContent=key==='tool'&&meta.tool?'调用 · '+meta.tool:label;v.source.textContent=sourceText(s,key);v.age.textContent=detailText(key,meta,Date.now());
  const ttl=['working','tool','waiting','recent'].includes(key)?ACTIVE_EVENT_TTL:HOOK_EVENT_TTL;
  const freshness=Number.isFinite(meta.stamp)?Math.max(.5,1-Math.max(0,Date.now()-meta.stamp)/ttl*.5):.75;
  v.n.style.setProperty('--fresh',String(freshness));v.n.style.setProperty('--state',color);v.n.dataset.active=String(isActive(key));v.n.dataset.state=key;v.n.dataset.actor=actorMode(key);
@@ -133,7 +144,7 @@ function set(s,result){
 function summary(){const a=slots.filter(s=>s.enabled).map(s=>states.get(s.slot));$('active').textContent=a.filter(isActive).length;$('recent').textContent=a.filter(x=>x==='recent').length;$('waiting').textContent=a.filter(x=>x==='waiting').length;$('unknown').textContent=a.filter(x=>unknownStates.has(x)).length}
 async function readJson(name){const c=new AbortController(),timer=setTimeout(()=>c.abort(),2500);try{const u=new URL(name,location.href);u.searchParams.set('_',String(Date.now()));const r=await fetch(u,{cache:'no-store',signal:c.signal});if(r.status===404)return null;if(!r.ok)throw Error('read');return await r.json()}finally{clearTimeout(timer)}}
 const demo=new URLSearchParams(location.search).get('demo')==='1';let demoTick=0;
-async function init(){let config=validateConfig(null);if(!demo&&location.protocol!=='file:'){try{const data=await readJson('agenttown-config.json');config=validateConfig(data);animationFps=validateFps(data)}catch{configError=true}}configure(config);summary();poll()}
+async function init(){let config=validateConfig(null);if(!demo&&location.protocol!=='file:'){try{const data=await readJson('agenttown-config.json');config=validateConfig(data);animationFps=validateFps(data);visualOptions=readVisualOptions(data)}catch{configError=true}}configure(config);summary();poll()}
 async function readMirror(){
  try{return {snapshot:await readJson('mirror-observations.json')}}catch{return {error:true}}
 }
@@ -183,19 +194,89 @@ const g=$('fx').getContext('2d'),motion=matchMedia('(prefers-reduced-motion: red
 function frameDue(ms,fps){if(nextFrame===null||fps!==lastRate){nextFrame=ms;lastRate=fps}if(ms+.25<nextFrame)return false;const interval=1000/fps;nextFrame+=interval;if(nextFrame<=ms)nextFrame=ms+interval;return true}
 document.addEventListener('visibilitychange',()=>{nextFrame=null});
 function glow(x,y,r,c,a){g.save();g.globalAlpha=a;const v=g.createRadialGradient(x,y,0,x,y,r);v.addColorStop(0,c);v.addColorStop(1,'transparent');g.fillStyle=v;g.fillRect(x-r,y-r,r*2,r*2);g.restore()}
+
+// One existing 2D canvas; no additional network, timer service or sprite sheet.
+// The source art has a painted sunset. Local time changes the color grade, not the actual sun position.
+const dayGrades=[[0,.68,.78,0,0],[5,.76,.8,0,0],[7,.96,.89,0,0],[11,1.05,.92,0,0],[16,1.02,1,0,0],[18,1,1,0,0],[20,.82,.82,0,0],[23,.68,.78,0,0],[24,.68,.78,0,0]];
+function cycleLook(hour){
+ const h=((hour%24)+24)%24;let i=1;while(i<dayGrades.length-1&&h>dayGrades[i][0])i++;
+ const a=dayGrades[i-1],b=dayGrades[i],u=(h-a[0])/(b[0]-a[0]);
+ return {brightness:a[1]+(b[1]-a[1])*u,saturation:a[2]+(b[2]-a[2])*u};
+}
+let lastGrade=-1;
+function updateGrade(date){
+ const minute=date.getHours()*60+date.getMinutes();if(lastGrade===minute)return;lastGrade=minute;
+ const look=cycleLook(minute/60);
+ stage.style.setProperty('--scene-filter',visualOptions.dayCycle?'brightness('+look.brightness.toFixed(3)+') saturate('+look.saturation.toFixed(3)+')':'none');
+}
+// Clip atmospheric wisps inside clear parts of the upper windows, avoiding frames and foreground objects.
+const skyPanes=[[526,60,130,66],[679,60,179,75],[886,60,166,78],[1153,60,92,72],[1270,60,240,72],[1540,60,192,70],[1756,60,105,54]];
+const cityPoints=[[532,403],[553,419],[700,411],[732,402],[820,419],[849,408],[962,407],[1024,417],[1164,411],[1188,422],[1405,406],[1472,418],[1564,405],[1732,412],[1760,422]];
+const deskColors=['#9acac8','#ffd4a3','#c5b4df','#99c7ed','#c3d3a0','#e7b29c','#abd7bd','#ddc8a2'];
+function drawAmbient(t){
+ if(!visualOptions.ambient)return;
+ const still=motion.matches;
+ if(!still){
+ for(let i=0;i<skyPanes.length;i++){
+   const [x,y,w,h]=skyPanes[i],p=((t*1.8+i*43)%(w+120))-60;
+   g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.translate(x+p,y+15+i%3*13);g.scale(1,.19);
+   const cloud=g.createRadialGradient(0,0,0,0,0,72);cloud.addColorStop(0,'rgba(255,223,203,.12)');cloud.addColorStop(1,'rgba(255,223,203,0)');g.fillStyle=cloud;g.fillRect(-72,-72,144,144);g.restore();
+ }
+ for(let i=0;i<cityPoints.length;i++){const [x,y]=cityPoints[i];g.save();g.globalAlpha=.08+.14*(.5+.5*Math.sin(t*.35+i*2.13));g.fillStyle=i%3===0?'#ffe2b3':'#f2cda1';g.fillRect(x,y,2,3);g.restore()}
+ }
+ // Decorative ambient light only; not an Agent activity signal.
+ glow(1502,166,34,'#ffd19a',.035+.012*Math.sin(t*.25));
+ glow(1995,490,36,'#ffcb87',.035+.012*Math.sin(t*.8));
+ glow(430,136,25,'#e4b982',.025+.008*Math.sin(t*.45));
+}
+function easeMotion(p){p=Math.min(1,Math.max(0,p));return p*p*(3-2*p)}
+// Only the explicitly labelled demo can visit the lounge. Legacy events do not prove an Agent is idle.
+function standbyPoint(s,key,demoMode){const direction=s.sprite%4===1||s.sprite%4===3?-1:1;return demoMode&&s.slot==='lower-4'&&key==='idle'?{x:1780,y:637}:{x:s.chair+direction*100,y:s.floor}}
+function drawDeskAccent(s,key,t){
+ if(!isActive(key))return;
+ const [x,y,w,h]=s.screen;glow(x+w/2,y+h/2,48,deskColors[s.sprite],.05+.008*Math.sin(t*.65+s.sprite));
+}
 function drawScreen(s,key,t){if(!isActive(key)&&key!=='waiting'&&key!=='recent')return;const [x,y,w,h]=s.screen,c=status[key][1];g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle='#10222c';g.globalAlpha=.89;g.fillRect(x,y,w,h);g.globalAlpha=1;if(isActive(key)){g.fillStyle='#264451';g.fillRect(x+4,y+4,18,h-8);for(let i=0;i<6;i++){g.globalAlpha=.48+(i%3)*.12;g.fillStyle=i%3===0?'#e2bd93':c;const span=16+((i*13+Math.floor(t*3+s.sprite*2)*7)%43);g.fillRect(x+28,y+6+i*6,span,2)}g.globalAlpha=.12;g.fillStyle=c;g.fillRect(x,y+(t*13+s.sprite*7)%h,w,3)}else{g.globalAlpha=.6;g.fillStyle=c;g.fillRect(x+14,y+h/2-1,w-28,2);g.beginPath();g.arc(x+w/2,y+h/2,5,0,Math.PI*2);g.fill()}g.restore()}
 function sprite(img,index,cx,base,size,tilt=0,dy=0,flip=false){if(!img.complete||!img.naturalWidth)return;g.save();g.translate(cx,base+dy);if(flip)g.scale(-1,1);g.rotate(tilt);g.drawImage(img,index%4*128,Math.floor(index/4)*128,128,128,-size/2,-size,size,size);g.restore()}
 function chairForeground(s){const x=s.chair,y=s.base-48;g.save();g.beginPath();g.moveTo(x-16,y);g.lineTo(x+17,y);g.lineTo(x+22,y+10);g.lineTo(x+19,y+44);g.lineTo(x-20,y+44);g.lineTo(x-22,y+10);g.closePath();g.clip();g.drawImage(art,0,0,W,H);g.restore()}
 function upperRail(s){if(!s.slot.startsWith('upper'))return;const x=s.chair-66;g.drawImage(art,x,250,132,6,x,250,132,6)}
 function contactShadow(x,y,rx,ry,alpha=.22){g.save();g.translate(x,y);g.scale(rx,ry);const shade=g.createRadialGradient(0,0,0,0,0,1);shade.addColorStop(0,'rgba(23,16,22,'+alpha+')');shade.addColorStop(1,'rgba(23,16,22,0)');g.fillStyle=shade;g.fillRect(-1,-1,2,2);g.restore()}
-function drawActor(s,key,t,ms){const mode=actorMode(key);if(mode==='absent')return;const phase=t*2+s.sprite*.9;if(mode==='working'||mode==='waiting'||mode==='observed'){
- const busy=mode==='working';const tilt=busy?Math.sin(phase*2.2)*.018:Math.sin(phase*.65)*.008;const dy=busy?Math.sin(phase*2.8)*.7:Math.sin(phase*.55)*.4;
- const cx=s.chair+(s.sprite%4===0?-8:9);contactShadow(cx,s.base-4,38,8,.18);sprite(actors,s.sprite,cx,s.base,112,tilt,dy);chairForeground(s);upperRail(s);if(busy)glow(cx,s.base-70,27,status[key][1],.035);
- if(key==='waiting')glow(s.x+90,s.y+4,18,'#fbc070',.12+.05*Math.sin(phase));return;
- }
- const started=transition.get(s.slot),elapsed=started==null?Infinity:(ms-started)/1000,progress=motion.matches?1:Math.min(1,Math.max(0,elapsed/3.6));const direction=s.sprite%4===1||s.sprite%4===3?-1:1;const cx=s.chair+direction*(26+74*progress);const walking=progress<1;const size=s.slot.startsWith('upper')?90:94;contactShadow(cx,s.floor-2,size*.26,6,walking?.26:.19);
- sprite(walkers,s.sprite,cx,s.floor,size,walking?Math.sin(elapsed*12)*.065:Math.sin(phase*.45)*.012,walking?-Math.abs(Math.sin(elapsed*11))*2:0,direction<0);
+function drawSeated(s,key,t,alpha=1){
+ const phase=t*2+s.sprite*.9,busy=isActive(key);
+ const tilt=busy?Math.sin(phase*2.2)*.018:Math.sin(phase*.65)*.008;
+ const dy=busy?Math.sin(phase*2.8)*.7:Math.sin(phase*.55)*.4;
+ const cx=s.chair+(s.sprite%4===0?-8:9);
+ g.save();g.globalAlpha*=alpha;contactShadow(cx,s.base-4,38,8,.18);sprite(actors,s.sprite,cx,s.base,112,tilt,dy);g.restore();
+ // Occluders must stay opaque even during a fade.
+ chairForeground(s);upperRail(s);
+ if(busy)glow(cx,s.base-70,27,status[key][1],.035*alpha);
+ if(key==='waiting')glow(s.x+90,s.y+4,18,'#fbc070',(.12+.05*Math.sin(phase))*alpha);
 }
-function frame(ms){requestAnimationFrame(frame);if(document.hidden){nextFrame=null;return}if(!g||!frameDue(ms,motion.matches?2:animationFps))return;if(!art.naturalWidth)return;const t=motion.matches?0:ms/1000;g.clearRect(0,0,W,H);glow(1502,166,34,'#ffd19a',.035+.012*Math.sin(t*.25));glow(1995,490,36,'#ffcb87',.035+.012*Math.sin(t*.8));for(const s of slots){if(!s.enabled)continue;const key=states.get(s.slot)||'missing';drawScreen(s,key,t);drawActor(s,key,t,ms)}}
+function drawWalker(s,x,y,elapsed,direction,walking,alpha=1){
+ const size=s.slot.startsWith('upper')?90:94;
+ const step=walking&&!motion.matches?elapsed*10:0;
+ g.save();g.globalAlpha*=alpha;
+ contactShadow(x,y-2,size*.26,6,walking?.26:.19);
+ sprite(walkers,s.sprite,x,y,size,walking?Math.sin(step)*.045:0,walking?-Math.abs(Math.sin(step))*1.8:0,direction<0);g.restore();
+}
+function drawActor(s,key,t,ms){
+ const mode=actorMode(key);if(mode==='absent')return;
+ const a=arrival.get(s.slot),age=a?(ms-a.at)/1000:Infinity;
+ const fade=motion.matches?1:easeMotion(age/.4);
+ if(mode!=='standby'){
+   if(a?.from==='standby'&&!motion.matches&&age<1.4){
+     const p=easeMotion(age/1.1),from=standbyPoint(s,'ready',false),dir=Math.sign(s.chair-from.x)||1;
+     drawWalker(s,from.x+(s.chair-from.x)*p,from.y,age,dir,true,1-easeMotion((age-1)/.4));
+     if(age>=1)drawSeated(s,key,t,easeMotion((age-1)/.4));
+     return;
+   }
+   drawSeated(s,key,t,fade);return;
+ }
+ const started=transition.get(s.slot),elapsed=started==null?Infinity:(ms-started)/1000;
+ const target=standbyPoint(s,key,demo),dir=Math.sign(target.x-s.chair)||1;
+ const p=motion.matches?1:easeMotion(elapsed/3.6),fromX=s.chair+dir*26;
+ drawWalker(s,fromX+(target.x-fromX)*p,s.floor+(target.y-s.floor)*p,Number.isFinite(elapsed)?elapsed:0,dir,p<1,fade);
+}
+function frame(ms){requestAnimationFrame(frame);if(document.hidden){nextFrame=null;return}if(!g||!frameDue(ms,motion.matches?2:animationFps))return;if(!art.naturalWidth)return;const t=motion.matches?0:ms/1000;updateGrade(new Date());g.clearRect(0,0,W,H);drawAmbient(t);for(const s of slots){if(!s.enabled)continue;const key=states.get(s.slot)||'missing';drawDeskAccent(s,key,t);drawScreen(s,key,t);drawActor(s,key,t,ms)}}
 configure(validateConfig(null));summary();init();requestAnimationFrame(frame);
 </script></body></html>

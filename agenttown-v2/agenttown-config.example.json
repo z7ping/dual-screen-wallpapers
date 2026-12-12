@@ -1,6 +1,8 @@
 {
   "version": 1,
   "fps": 30,
+  "ambient": true,
+  "dayCycle": true,
   "slots": [
     {"slot":"upper-1","id":"codex","name":"Codex","source":"hook"},
     {"slot":"upper-2","id":"claude","name":"Claude Code","source":"hook"},

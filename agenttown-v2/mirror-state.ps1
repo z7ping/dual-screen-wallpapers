@@ -100,7 +100,10 @@ function Read-Observation([string]$name) {
             return @{state='ok';data=@{version=1;updatedAt=$row.updatedAt;sources=$clean}}
         }
         if ($row.source -ne [IO.Path]::GetFileNameWithoutExtension($name) -or $row.state -notin @('ready','working','tool','waiting','idle','ended','interrupted','unknown')) { return @{state='unknown'} }
-        return @{state='ok';data=@{version=1;source=$row.source;state=$row.state;updatedAt=$row.updatedAt}}
+        $event=@{version=1;source=$row.source;state=$row.state;updatedAt=$row.updatedAt}
+        # Keep only known tool identifiers; never copy arguments, prompts or arbitrary descriptions.
+        if ($row.state -eq 'tool' -and $row.toolName -is [string] -and $row.toolName -cin @('Read','read','read_file','Write','write','write_file','Edit','edit','apply_patch','Bash','exec_command','bash','Grep','grep','Glob','glob','WebSearch','WebFetch','web_search','Agent','Task')) { $event.toolName=$row.toolName }
+        return @{state='ok';data=$event}
     } catch { return @{state='unknown'} }
 }
 function Write-MirrorSnapshot {
