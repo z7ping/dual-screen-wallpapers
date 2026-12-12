@@ -1,6 +1,6 @@
-# AgentTown MVP（实验版）
+# AgentTown MVP V2 · 落日研发中心（实验版）
 
-独立的双屏 Agent 办公室壁纸。**没有 AgentLens、Node 服务、数据库或常驻采集进程**，仅使用 Windows PowerShell 原生 Hook 和 HTML Canvas。
+独立的双屏 Agent 办公室壁纸。**没有 AgentLens、Node 服务、数据库或常驻采集进程**，仅使用 Windows PowerShell 原生 Hook 和 HTML（内嵌 WebP 美术底图、WebGL 纹理、Canvas 2D 动画层）。推荐 3840×1080 跨屏。浏览器可通过 `agenttown.html?demo=1` 预览明确标注的演示模式，正式壁纸默认无模拟数据。
 
 ## 安装（Windows + Lively WebView2）
 
@@ -25,7 +25,7 @@
 
 - 每种 Agent 只展示最近一次 Hook 事件；并发会话不汇总，不能据此断言所有会话都空闲。超过 15 分钟未收到事件显示状态未知（长时间执行也可能变未知）；不会模拟繁忙、完成或失败。
 - 不保存原始 prompt、工具参数、路径、会话标识或输出；只写来源、状态和 UTC 时间。无远程访问，无控制能力。
-- Canvas 960×270、12 FPS 上限，状态轮询 2 秒；资源占用须实机测量。
-- Windows PowerShell、真实 Codex / Claude 以及 Lively 导入后实时读取仍待实机验收。本版不修改原有三款壁纸和下载 ZIP。
+- 美术纹理 2172×724，跨屏等比裁切铺满，12 FPS 动画上限，状态轮询 2 秒；资源占用须实机测量。角色暂为底图内固定像素人物，工位屏幕动画受事件驱动。
+- 已在 3840×1080 Chromium 测试夹具验证状态切换、过期、缺失及非法 JSON；测试环境未提供可用 WebGL 上下文，实际截图走 CSS 背景降级路径。Windows PowerShell、真实 Codex / Claude、GPU 和 Lively 导入后实时读取仍待实机验收。本版不修改原有三款壁纸和下载 ZIP。
 
 参考：[Lively WebView2](https://github.com/lively-community/lively/wiki/Web-Player)、[Codex Hooks](https://developers.openai.com/codex/hooks)、[Claude Code Hooks](https://code.claude.com/docs/en/hooks)。
