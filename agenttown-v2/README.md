@@ -37,6 +37,10 @@
 
 状态文件过期（Hook 15 分钟、采集 120 秒）、不可读或未知时，工位为空。动作是观测信号的视觉隐喻，不是真实任务内容、任务完成度或会话总数。屏幕抽象线条不读取任何代码或提示词。
 
+## 动画帧率
+
+默认 30 FPS。可在实际壁纸目录的 `agenttown-config.json` 中设置 `"fps": 12`、`30` 或 `60`，例如 `{"version":1,"fps":60,"slots":[]}`，重新加载壁纸后生效。12 FPS 为省资源模式，60 FPS 为高流畅模式；实际帧率取决于显示器刷新率、浏览器及硬件。普通 file:// 预览使用默认帧率；系统减少动态效果设置下为 2 FPS。
+
 ## 自定义八个工位
 
 将 `agenttown-config.example.json` 复制为 V2 实际目录下的 `agenttown-config.json`，调整 `id`、`name`、`source`、`enabled`，重新加载壁纸。允许部分覆盖默认分配；`enabled: false` 隐藏该工位的牌和角色。工位几何位置固定（`upper-1` 至 `upper-4`、`lower-1` 至 `lower-4`）；增加第九个物理工位需要新增美术场景。Agent ID 使用小写字母、数字、连字符或下划线，必须唯一。配置非法时回到默认并提示。
@@ -57,4 +61,4 @@ Hermes、WorkBuddy 的具体路径及 Hook 尚未实机核实，默认不自动�
 
 `wallpaper.template.html` 是可编辑源代码；`scene.webp`、`actors.webp`、`walkers.webp` 是底图和两组透明人物素材。`python build-wallpaper.py` 重新生成独立 HTML，`python build-wallpaper.py --check` 验证输出一致。
 
-`python tests/test-wallpaper.py` 可在安装 Python Playwright 和 Chromium 后运行；也可以用环境变量 `CHROMIUM_EXECUTABLE` 指定 Chromium。使用实际 HTML 与内存状态夹具，不向真实 Agent 发送任务。检查状态、配置、八个工位、内嵌素材、屏幕接缝、状态切换及无脚本错误。实际 Windows 计划任务、Lively 文件读取及 GPU/CPU 占用尚待实机确认；动画上限 12 FPS，后台页面暂停绘制，减少动态效果设置下为 2 FPS。
+`python tests/test-wallpaper.py` 可在安装 Python Playwright 和 Chromium 后运行；也可以用环境变量 `CHROMIUM_EXECUTABLE` 指定 Chromium。使用实际 HTML 与内存状态夹具，不向真实 Agent 发送任务。检查状态、配置、八个工位、内嵌素材、屏幕接缝、状态切换及无脚本错误。实际 Windows 计划任务、Lively 文件读取及 GPU/CPU 占用尚待实机确认；动画默认上限 30 FPS，可配置 12/30/60 FPS，后台页面暂停绘制，减少动态效果设置下为 2 FPS。
