@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgentTown</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111924;color:#e0d9c2;font:14px Consolas,"Microsoft YaHei",monospace}canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}header{position:absolute;top:5%;left:5%;right:5%;display:flex;justify-content:space-between;align-items:center;pointer-events:none;text-shadow:0 2px #101823}h1{font-size:clamp(16px,2vw,32px);letter-spacing:.18em;margin:0}small{color:#9aabb5}footer{position:absolute;bottom:5%;left:5%;right:5%;display:flex;justify-content:space-between;gap:20px;pointer-events:none}.status{width:44%;padding:10px 0;border-top:1px solid #52636b;color:#d4dce0;font-size:clamp(12px,1vw,19px)}.status b{color:#f2dfad}.status span{display:block;margin-top:5px;color:#a8bbc0;font-size:.8em}
+</style></head>
+<body><canvas id="scene" width="960" height="270"></canvas><header><div><h1>AGENT TOWN</h1><small>LOCAL DEVELOPMENT OFFICE</small></div><small>REAL HOOK EVENTS · READ ONLY</small></header><footer><div class="status"><b>CODEX</b> <span id="codex">等待状态文件</span></div><div class="status"><b>CLAUDE CODE</b> <span id="claude">等待状态文件</span></div></footer>
+<script>
+'use strict';
+const c=document.querySelector('canvas'), g=c.getContext('2d');
+const sources=['codex','claude'];
+const labels={ready:'会话已启动',working:'收到任务 / 继续执行',tool:'工具执行开始',waiting:'请求权限（最近事件）',idle:'当前轮次已结束',ended:'会话已结束',interrupted:'已中断',unknown:'状态未知',missing:'等待 Hook 数据',stale:'事件已过期，当前状态未知',offline:'状态文件不可读'};
+const colors={ready:'#84b7be',working:'#88d4ac',tool:'#83d6e6',waiting:'#edc078',idle:'#aab7c4',ended:'#697c8d',interrupted:'#ed9886',unknown:'#637488',missing:'#637488',stale:'#637488',offline:'#c68a80'};
+const states={codex:{state:'missing'},claude:{state:'missing'}};
+function decode(row,source,now){
+ if(!row||row.source!==source||row.version!==1||!['ready','working','tool','waiting','idle','ended','interrupted','unknown'].includes(row.state))return {state:'unknown'};
+ const stamp=Date.parse(row.updatedAt);
+ if(!Number.isFinite(stamp)||stamp>now+60000)return {state:'unknown'};
+ if(now-stamp>15*60*1000)return {state:'stale',stamp};
+ return {state:row.state,stamp};
+}
+async function pollOne(source){
+ const ctrl=new AbortController(), timer=setTimeout(()=>ctrl.abort(),2500);
+ try{
+  const u=new URL(source+'.json',location.href);u.searchParams.set('_',Date.now().toString());
+  const res=await fetch(u,{cache:'no-store',signal:ctrl.signal});
+  if(res.status===404){states[source]={state:'missing'};return}
+  if(!res.ok)throw Error('read');
+  const row=await res.json();
+  states[source]=row.updatedAt===null&&row.source===source&&row.version===1&&row.state==='unknown'?{state:'missing'}:decode(row,source,Date.now());
+ }catch{states[source]={state:'offline'}}finally{
+  clearTimeout(timer);
+  const s=states[source]; document.getElementById(source).textContent=labels[s.state]+(s.stamp?' · '+new Date(s.stamp).toLocaleTimeString('zh-CN',{hour12:false}):'');
+ }
+}
+async function poll(){await Promise.all(sources.map(pollOne));setTimeout(poll,2000)}
+const R=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x|0,y|0,w|0,h|0)};
+function windowAt(x,y,w,h){
+ R(x-3,y-3,w+6,h+6,'#101923');R(x,y,w,h,'#20394e');
+ R(x,y+h-15,w,15,'#314455');
+ for(let i=0;i<w;i+=13){let a=(i*17+x)%24;R(x+i,y+h-10-a,10,10+a,'#253445');for(let j=0;j<a;j+=6){if((i+j)%3!==0)R(x+i+2,y+h-8-a+j,2,2,'#9a9069')}}
+ R(x+w/2-1,y,3,h,'#111e29');R(x,y+h/2, w,2,'#111e29');
+}
+function plant(x,y){R(x,y,13,12,'#9f7359');R(x+2,y+9,9,5,'#785447');R(x+5,y-19,3,19,'#4b846a');R(x-4,y-16,10,6,'#508a72');R(x+7,y-23,10,8,'#6da385');R(x+3,y-27,5,10,'#669d7e')}
+function desk(x,y,color,state,t){
+ R(x+6,y+40,5,26,'#33343b');R(x+119,y+40,5,26,'#33343b');R(x,y+23,132,19,'#91694e');R(x,y+23,132,4,'#bd926c');R(x,y+40,132,4,'#513f37');
+ R(x+39,y-10,48,30,'#17222b');R(x+42,y-7,42,24,'#243b46');R(x+58,y+20,10,3,'#121b23');R(x+50,y+23,28,2,'#1a252c');
+ const active=state==='working'||state==='tool';
+ for(let j=0;j<5;j++){R(x+46,y-3+j*3,8+((j*13+(active?Math.floor(t/500)*3:0))%22),1,active?color:'#4a6370')}
+ R(x+86,y+27,24,5,'#303e47');R(x+14,y+15,9,10,'#c6ad83');R(x+23,y+17,3,5,'#b49975');
+}
+function agent(x,y,color,state,t){
+ const active=state==='working'||state==='tool';const bob=active?Math.floor(t/180)%2:0;
+ R(x+1,y+26,22,5,'#19212a');R(x+3,y+8,18,17,color);R(x+5,y-5,14,13,'#e4c5a4');R(x+3,y-7,17,6,'#333241');R(x+6,y-1,2,2,'#343541');R(x+15,y-1,2,2,'#343541');
+ R(x+2,y+10+bob,4,10,'#e4c5a4');R(x+18,y+10-bob,4,10,'#e4c5a4');R(x+5,y+24,6,6,'#435265');R(x+14,y+24,6,6,'#435265');
+ R(x+8,y-17,8,5,colors[state]||colors.unknown);
+ if(state==='waiting')R(x+11,y-16,2,3,'#442f27');
+}
+function frame(t){
+ R(0,0,960,270,'#18232f');R(0,42,960,93,'#34444c');R(0,132,960,138,'#29343d');
+ for(let y=138;y<270;y+=12){R(0,y,960,1,'#35434a');for(let x=(y%24)*4;x<960;x+=48)R(x,y,1,12,'#35434a')}
+ R(0,126,960,6,'#1b2933');R(0,132,960,3,'#53636a');
+ windowAt(38,47,160,66);windowAt(264,47,160,66);windowAt(536,47,160,66);windowAt(762,47,160,66);
+ R(471,40,18,94,'#26333d');R(475,42,3,91,'#6e7977');R(482,42,3,91,'#6e7977');
+ R(442,135,76,103,'#374a51');R(447,139,66,96,'#405359');
+ for(let j=145;j<229;j+=12)R(477,j,6,5,'#6c7978');
+ for(const [index,source] of sources.entries()){
+  const base=index*480, state=states[source].state, color=index?'#d89c7f':'#7ab9b4';
+  R(base+32,154,45,52,'#4b5d62');R(base+36,158,37,14,'#273b43');R(base+36,178,37,14,'#273b43');R(base+50,161,9,2,'#b1c5be');R(base+50,181,9,2,'#b1c5be');
+  plant(base+400,123);plant(base+91,207);
+  R(base+138,153,204,77,'#364a50');R(base+144,157,192,68,'#40565b');
+  desk(base+173,155,color,state,t);
+  const busy=state==='working'||state==='tool'||state==='waiting';
+  agent(base+(busy?226:state==='ready'?153:319),busy?182:195,color,state,t);
+  R(base+202,222,76,2,colors[state]||colors.unknown);
+ }
+}
+let last=0;function animate(t){if(!document.hidden&&t-last>=1000/12){frame(t);last=t}requestAnimationFrame(animate)}
+frame(0);requestAnimationFrame(animate);poll();
+</script></body></html>
