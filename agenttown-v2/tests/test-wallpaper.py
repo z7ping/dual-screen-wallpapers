@@ -65,6 +65,19 @@ with sync_playwright() as pw:
     assert page.locator('[data-agent="pi"] .age').inner_text().startswith('检测 ')
     assert page.locator('[data-agent="hermes"] .age').inner_text()=='未收到数据'
     assert page.evaluate('Array.from(document.querySelectorAll(".station")).every(n=>{let a=anchors.find(s=>s.slot===n.dataset.slot);return n.offsetTop+n.offsetHeight<a.screen[1]})')
+    # P1/P2: truthful optional details, local time grading and motion boundaries.
+    assert page.evaluate('toolDetail("tool","apply_patch")')=='修改文件'
+    assert page.evaluate('toolDetail("idle","apply_patch")') is None
+    assert page.evaluate('toolDetail("tool","../private")') is None
+    assert page.evaluate('cycleLook(0).brightness < cycleLook(12).brightness')
+    assert page.evaluate('JSON.stringify(cycleLook(0))===JSON.stringify(cycleLook(24))')
+    assert page.evaluate('easeMotion(-1)===0&&easeMotion(.5)===.5&&easeMotion(2)===1')
+    assert page.evaluate('standbyPoint(anchors[7],"idle",true).x===1780&&standbyPoint(anchors[7],"idle",false).x!==1780')
+    assert page.evaluate('readVisualOptions({ambient:false,dayCycle:false}).ambient===false')
+    assert page.evaluate('(()=>{try{validateConfig({version:1,slots:[],ambient:"false"});return false}catch{return true}})()')
+    page.evaluate('set(slots[0],{key:"tool",tool:"修改文件",kind:"事件",stamp:Date.now()})')
+    assert page.locator('[data-agent="codex"] .status').inner_text()=='调用 · 修改文件'
+    page.evaluate('set(slots[0],"working")')
     # The 1920/1920 seam corresponds to x=1086, which is between all anchor labels and actors.
     assert page.evaluate('anchors.every(a=>a.x+110<1086||a.x-110>1086)')
     # Actual canvas frames must change when a known agent is active.
