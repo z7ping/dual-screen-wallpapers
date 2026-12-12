@@ -1,32 +1,40 @@
 # AgentTown V2 · 分层研发中心（预览）
 
-独立于 `agenttown/`，不修改现有 Hook、采集器或旧壁纸。已确认方案 C 的八工位：Codex、Claude Code、Hermes、Pi、DSH、OMP、WorkBuddy、Orca。前六种现有采集来源为 Codex/Claude/Orca/Pi/OMP/DSH；Hermes 与 WorkBuddy 预留，不自动采集。现有美术为固定人物，首版只实现屏幕与灯光动态，独立人物动画尚未实现。
+独立于 `agenttown/`，保留原版及其 Hook、采集器。方案 C 八工位：Codex、Claude Code、Hermes、Pi、DSH、OMP、WorkBuddy、Orca。其中六种已有采集来源；Hermes、WorkBuddy 预留，未接入时不模拟执行。当前为静态人物、状态驱动屏幕和灯光的预览版。
 
-## 预览
+## 下载与预览
 
-保留 `agenttown-v2.html`、`scene.webp` 在同一个目录。双击 HTML 可静态预览；在地址末尾添加 `?demo=1` 预览模拟状态（明确显示演示模式）。推荐双屏 3840×1080。原概念图比例 3:1，实际渲染等比铺满并上下裁切。
+- [下载独立 HTML](https://raw.githubusercontent.com/z7ping/dual-screen-wallpapers/main/agenttown-v2/agenttown-v2.html)（右键另存为）。美术已内嵌，单文件即可离线打开；`scene.webp` 是保留的美术源文件，无需单独安装。
+- 双击 HTML 即可预览；地址末尾加 `?demo=1` 查看明确标记的演示状态。
+- 推荐 3840×1080，Lively 选择 Span（跨屏）。3:1 源图在 32:9 下等比裁切上下边缘，保留八个工位；窄屏按比例完整显示。屏幕接缝与人物分层仍待下一批视觉优化。
 
 ## 并存安装（Windows / Lively WebView2）
 
-1. 保留原 AgentTown 壁纸及配置。V2 独立导入，选 Span；确认 Lively 实际使用目录包含 V2 HTML 与 scene.webp，不要覆盖旧文件。
-2. 若 V2 与旧状态目录相同，无需镜像。若为不同目录，先测试单次镜像（`SourceDirectory` 为旧壁纸实际 JSON 目录；`StateDirectory` 为 V2 实际 HTML 目录）：
+1. 原 AgentTown 不需要卸载或更换配置。单独导入 V2 HTML，选择跨屏 Span；右键壁纸定位 Lively 实际使用的文件夹，确认包含 `agenttown-v2.html`。
+2. 下载本目录的 `install-mirror.ps1` 和 `mirror-state.ps1` 到同一固定位置（例如项目目录），在 PowerShell 中执行下列命令。源目录填原 AgentTown 实际写入 `codex.json`、`claude.json`、`agents.json` 的位置；目标填 V2 实际 HTML 目录。两者不能相同。
 
 ```powershell
-.\mirror-state.ps1 -SourceDirectory '旧壁纸实际目录' -StateDirectory 'V2 实际目录'
+.\install-mirror.ps1 -SourceDirectory '原壁纸状态目录' -StateDirectory 'V2 实际目录'
 ```
 
-3. 确认后可在 Windows 任务计划程序中每分钟调用一次上述命令，并加 `-LoopSeconds 55 -IntervalSeconds 2`（禁止并行实例）。不需要改原来的 Hook；已有采集器继续写旧目录。V2 读取同目录状态文件。停止该任务即可关闭镜像。
+脚本先镜像一次，再创建当前用户的 V2 专用计划任务（每分钟运行约 55 秒，每 2 秒检查，禁止并发）。不修改原 Hook，不启动 Node 服务。下载脚本若被 Windows 标记为来自网络，请先审查，再对这两个文件执行 `Unblock-File`；不要全局降低执行策略。
 
-`file://` 浏览器预览不会读取 JSON；真实状态仍依赖 Lively WebView2 的本地资源映射，与旧版相同。请勿关闭浏览器全局安全设置。
+卸载仅删除 V2 镜像任务：
+
+```powershell
+.\install-mirror.ps1 -Uninstall
+```
+
+手工测试一次状态镜像仍可直接执行 `mirror-state.ps1 -SourceDirectory ... -StateDirectory ...`。`file://` 普通浏览器为静态预览；实际状态依赖 Lively WebView2 的本地资源映射或本地 HTTP 预览。不要关闭浏览器安全设置。
 
 ## 状态说明
 
-- Codex / Claude Code：现有 version=1 的单 Agent JSON；15 分钟过期。
-- Orca / Pi / OMP / DSH：现有 agents.json；采集超过 120 秒显示过期，文件活动仅显示“近期活动”，不是确认正在执行。进程存在不代表忙碌。
-- Hermes / WorkBuddy：可选兼容 JSON（source 分别为 hermes / workbuddy）；未提供则显示未接入。
-- 只显示每种 Agent 最近观测信号，不统计并发会话或任务完成度。无 Node 服务，无任务内容采集。
-- `slots` 是配置入口，可调整 8 个工位的来源、名称、位置和屏幕区域。更多工位需要新的对应美术场景。
+- Codex / Claude Code：现有 version=1 单 Agent JSON，15 分钟过期。
+- Orca / Pi / OMP / DSH：现有 agents.json，采集超过 120 秒显示过期；文件活动仅是“近期活动”，进程存在不代表正在执行。
+- Hermes / WorkBuddy：预留兼容 JSON，未接入时如实显示；不统计并发会话或任务完成度。
+- 目前工位映射在 HTML 的 `slots` 中；固定八个美术位置。
+- 原文件删除或采集停止后，V2 使用已有时间戳判定过期，不把旧状态当成实时数据。
 
 ## 验收边界
 
-Chromium 3840×1080 夹具已核对八工位、真实格式状态解码、采集过期及图像显示。夹具替换网络读取与美术加载，不代表真实 Lively、PowerShell 镜像或 Agent Hook 已验证。12 FPS 动画上限；实际资源占用待测。美术资源须与代码同目录；正式仓库待提交完整 scene.webp。
+P0：自包含美术、离线预览、八工位与状态映射可在 Chromium 验证。Windows PowerShell 计划任务及实际 Lively 实机验收待完成。12 FPS 动画上限，实际资源占用待测。P1：人物分层、真实状态动作和工位视觉仍待完善。
