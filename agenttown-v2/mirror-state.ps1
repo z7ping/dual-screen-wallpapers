@@ -21,6 +21,10 @@ do {
         try {
             if (-not [IO.File]::Exists($from)) { continue }
             $bytes = [IO.File]::ReadAllBytes($from)
+            if ([IO.File]::Exists($to)) {
+                $old = [IO.File]::ReadAllBytes($to)
+                if ([Convert]::ToBase64String($old) -eq [Convert]::ToBase64String($bytes)) { continue }
+            }
             [IO.File]::WriteAllBytes($tmp,$bytes)
             if ([IO.File]::Exists($to)) { [IO.File]::Replace($tmp,$to,$bak) }
             else { [IO.File]::Move($tmp,$to) }

@@ -29,3 +29,10 @@
 选择 `space-station.html`（V3）。空间站的圆环横跨两块屏幕，飞船沿不同航线从圆环前后经过。留意右侧的停靠口，还能看到飞船进出。
 
 ![太空空间站与来往的飞船](preview/station-wide.gif)
+
+## AgentTown · AI Agent 动态壁纸
+
+- [原版 AgentTown](agenttown/README.md)：原有版本，继续独立使用。
+- [AgentTown V2 · 分层研发中心（预览）](agenttown-v2/README.md)：方案 C 的八工位，兼容原状态协议；[独立 HTML 下载](https://raw.githubusercontent.com/z7ping/dual-screen-wallpapers/main/agenttown-v2/agenttown-v2.html)。
+
+两版互不覆盖，不包含在上方三款壁纸的原有 ZIP 中。
