@@ -132,7 +132,7 @@ function set(s,result){
  const meta=typeof result==='string'?{key:result}:result||{key:'unknown'};
  let key=meta.key;if(!Object.hasOwn(status,key))key='unknown';
  const previous=states.get(s.slot)||'missing';
- if(actorMode(key)==='absent')arrival.delete(s.slot);else if(actorMode(previous)==='absent'||(actorMode(previous)==='standby'&&actorMode(key)!=='standby'))arrival.set(s.slot,{at:performance.now(),from:actorMode(previous)});else if(actorMode(key)==='standby')arrival.delete(s.slot);
+ if(actorMode(key)==='absent')arrival.delete(s.slot);else if(actorMode(previous)==='absent'||(actorMode(previous)==='standby'&&actorMode(key)!=='standby'))arrival.set(s.slot,{at:performance.now(),from:actorMode(previous),key:previous});else if(actorMode(key)==='standby')arrival.delete(s.slot);
  if(['idle','ended','interrupted'].includes(key)&&['working','tool','waiting'].includes(previous))transition.set(s.slot,performance.now());else if(key!==previous)transition.delete(s.slot);
  states.set(s.slot,key);const [label,color]=status[key],v=nodes.get(s.slot);
  v.label.textContent=key==='tool'&&meta.tool?'调用 · '+meta.tool:label;v.source.textContent=sourceText(s,key);v.age.textContent=detailText(key,meta,Date.now());
@@ -144,7 +144,7 @@ function set(s,result){
 function summary(){const a=slots.filter(s=>s.enabled).map(s=>states.get(s.slot));$('active').textContent=a.filter(isActive).length;$('recent').textContent=a.filter(x=>x==='recent').length;$('waiting').textContent=a.filter(x=>x==='waiting').length;$('unknown').textContent=a.filter(x=>unknownStates.has(x)).length}
 async function readJson(name){const c=new AbortController(),timer=setTimeout(()=>c.abort(),2500);try{const u=new URL(name,location.href);u.searchParams.set('_',String(Date.now()));const r=await fetch(u,{cache:'no-store',signal:c.signal});if(r.status===404)return null;if(!r.ok)throw Error('read');return await r.json()}finally{clearTimeout(timer)}}
 const demo=new URLSearchParams(location.search).get('demo')==='1';let demoTick=0;
-async function init(){let config=validateConfig(null);if(!demo&&location.protocol!=='file:'){try{const data=await readJson('agenttown-config.json');config=validateConfig(data);animationFps=validateFps(data);visualOptions=readVisualOptions(data)}catch{configError=true}}configure(config);summary();poll()}
+async function init(){let config=validateConfig(null);if(!demo&&location.protocol!=='file:'){try{const data=await readJson('agenttown-config.json');config=validateConfig(data);animationFps=validateFps(data);visualOptions=readVisualOptions(data);lastGrade=-1}catch{configError=true}}configure(config);summary();poll()}
 async function readMirror(){
  try{return {snapshot:await readJson('mirror-observations.json')}}catch{return {error:true}}
 }
@@ -265,8 +265,8 @@ function drawActor(s,key,t,ms){
  const fade=motion.matches?1:easeMotion(age/.4);
  if(mode!=='standby'){
    if(a?.from==='standby'&&!motion.matches&&age<1.4){
-     const p=easeMotion(age/1.1),from=standbyPoint(s,'ready',false),dir=Math.sign(s.chair-from.x)||1;
-     drawWalker(s,from.x+(s.chair-from.x)*p,from.y,age,dir,true,1-easeMotion((age-1)/.4));
+     const p=easeMotion(age/1.1),from=standbyPoint(s,a.key,demo),dir=Math.sign(s.chair-from.x)||1;
+     drawWalker(s,from.x+(s.chair-from.x)*p,from.y+(s.floor-from.y)*p,age,dir,true,1-easeMotion((age-1)/.4));
      if(age>=1)drawSeated(s,key,t,easeMotion((age-1)/.4));
      return;
    }
