@@ -1,0 +1,92 @@
+{
+    "hooks":  {
+                  "SessionStart":  [
+                                       {
+                                           "hooks":  [
+                                                         {
+                                                             "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source claude -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                             "timeout":  5,
+                                                             "type":  "command"
+                                                         }
+                                                     ]
+                                       }
+                                   ],
+                  "UserPromptSubmit":  [
+                                           {
+                                               "hooks":  [
+                                                             {
+                                                                 "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source claude -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                                 "timeout":  5,
+                                                                 "type":  "command"
+                                                             }
+                                                         ]
+                                           }
+                                       ],
+                  "PreToolUse":  [
+                                     {
+                                         "hooks":  [
+                                                       {
+                                                           "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source claude -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                           "timeout":  5,
+                                                           "type":  "command"
+                                                       }
+                                                   ]
+                                     }
+                                 ],
+                  "PostToolUse":  [
+                                      {
+                                          "hooks":  [
+                                                        {
+                                                            "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source claude -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                            "timeout":  5,
+                                                            "type":  "command"
+                                                        }
+                                                    ]
+                                      }
+                                  ],
+                  "PermissionRequest":  [
+                                            {
+                                                "hooks":  [
+                                                              {
+                                                                  "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source claude -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                                  "timeout":  5,
+                                                                  "type":  "command"
+                                                              }
+                                                          ]
+                                            }
+                                        ],
+                  "Stop":  [
+                               {
+                                   "hooks":  [
+                                                 {
+                                                     "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source claude -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                     "timeout":  5,
+                                                     "type":  "command"
+                                                 }
+                                             ]
+                               }
+                           ],
+                  "SessionEnd":  [
+                                     {
+                                         "hooks":  [
+                                                       {
+                                                           "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source claude -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                           "timeout":  5,
+                                                           "type":  "command"
+                                                       }
+                                                   ]
+                                     }
+                                 ],
+                  "PostToolUseFailure":  [
+                                             {
+                                                 "hooks":  [
+                                                               {
+                                                                   "command":  "powershell.exe -NoProfile -NonInteractive -File \"F:\\01-ai-gen-workspaces\\dual-screen-wallpapers\\agenttown\\write-state.ps1\" -Source claude -StateDirectory \"C:\\Users\\Mr.wang\\AppData\\Local\\Lively Wallpaper\\Library\\SaveData\\wptmp\\ynhyplxz.scy\"",
+                                                                   "timeout":  5,
+                                                                   "type":  "command"
+                                                               }
+                                                           ]
+                                             }
+                                         ]
+              }
+}

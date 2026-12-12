@@ -25,10 +25,13 @@ try {
     # No prompt, path, session ID, arguments, tool outputs or credentials.
     $json = @{version=1;source=$Source;state=$state;updatedAt=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Compress
     [IO.File]::WriteAllText($tmp,$json,(New-Object System.Text.UTF8Encoding($false)))
+    # File.Replace rejects a $null backup path in Windows PowerShell/pwsh, so use a real backup name.
+    $bak = $file + '.bak'
     for ($i=0;$i -lt 5;$i++) {
         try {
-            if ([IO.File]::Exists($file)) { [IO.File]::Replace($tmp,$file,$null) }
+            if ([IO.File]::Exists($file)) { [IO.File]::Replace($tmp,$file,$bak) }
             else { [IO.File]::Move($tmp,$file) }
+            if ([IO.File]::Exists($bak)) { [IO.File]::Delete($bak) }
             break
         } catch [IO.IOException] { Start-Sleep -Milliseconds 30 }
     }
