@@ -9,30 +9,95 @@ $src = (Resolve-Path -LiteralPath $SourceDirectory).ProviderPath
 $dst = (Resolve-Path -LiteralPath $StateDirectory).ProviderPath
 if ($src -eq $dst) { throw 'Source and destination must be different.' }
 if (-not (Test-Path -LiteralPath (Join-Path $dst 'agenttown-v2.html') -PathType Leaf)) { throw 'Destination must contain agenttown-v2.html.' }
-# Read only from the existing V1 state directory. Never change Hooks or V1 files.
+# Original collector remains authoritative. Optional probes only publish their own observations and timestamps.
 $names = @('codex.json','claude.json','agents.json','hermes.json','workbuddy.json')
-$deadline = [DateTime]::UtcNow.AddSeconds($LoopSeconds)
+$probes = @()
+$configPath = Join-Path $dst 'agenttown-config.json'
+if (Test-Path -LiteralPath $configPath -PathType Leaf) {
+    try {
+        $cfg = Get-Content -Raw -LiteralPath $configPath -Encoding UTF8 | ConvertFrom-Json
+        if ($cfg.version -ne 1 -or @($cfg.slots).Count -gt 8) { throw 'Invalid V2 configuration' }
+        foreach ($slot in @($cfg.slots)) {
+            if ($slot.enabled -eq $false -or $slot.id -notmatch '^[a-z0-9][a-z0-9_-]{0,39}$' -or $slot.id -in @('agents','probe-agents','agenttown-config')) { continue }
+            if ($slot.source -eq 'probe') { $probes += $slot }
+            elseif ($slot.source -in @('hook','optional') -or -not $slot.source) { $names += ($slot.id + '.json') }
+        }
+    } catch { Write-Warning ('Ignoring invalid V2 configuration: ' + $_.Exception.Message) }
+}
+$names = @($names | Select-Object -Unique)
+function Write-Atomic([string]$path,[byte[]]$bytes) {
+    if ([IO.File]::Exists($path)) {
+        $old=[IO.File]::ReadAllBytes($path)
+        if ([Convert]::ToBase64String($old) -eq [Convert]::ToBase64String($bytes)) { return }
+    }
+    $tmp=Join-Path $dst ([Guid]::NewGuid().ToString('N') + '.tmp'); $bak=$tmp+'.bak'
+    try {
+        [IO.File]::WriteAllBytes($tmp,$bytes)
+        for ($i=0;$i -lt 4;$i++) {
+            try {
+                if ([IO.File]::Exists($path)) { [IO.File]::Replace($tmp,$path,$bak) }
+                else { [IO.File]::Move($tmp,$path) }
+                return
+            } catch [IO.IOException] { if ($i -eq 3) { throw }; Start-Sleep -Milliseconds 40 }
+        }
+    } finally {
+        if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) }
+        if ([IO.File]::Exists($bak)) { [IO.File]::Delete($bak) }
+    }
+}
+function Observe-Probe($slot,[datetime]$now) {
+    $running=$false; $stamp=$null; $readable=$false; $scanComplete=$true
+    if ($slot.processName -is [string] -and $slot.processName.Trim() -and $slot.processName.Length -le 100 -and $slot.processName -notmatch '[*?\[\]]') {
+        # Process existence is a weak observation, not execution.
+        $running=$null -ne (Get-Process -Name $slot.processName -ErrorAction SilentlyContinue | Select-Object -First 1)
+    }
+    if ($slot.sessionDirectory -is [string] -and $slot.sessionDirectory.Trim()) {
+        try {
+            $path=[Environment]::ExpandEnvironmentVariables($slot.sessionDirectory)
+            if ([IO.Path]::IsPathRooted($path) -and $path -notmatch '^\\\\' -and [IO.Directory]::Exists($path)) {
+                $readable=$true; $count=0
+                # Bounded, non-recursive metadata inspection. Never read session contents.
+                foreach ($file in [IO.Directory]::EnumerateFiles($path)) {
+                    $count++; if ($count -gt 512) { $scanComplete=$false; break }
+                    $t=[IO.File]::GetLastWriteTimeUtc($file)
+                    if ($null -eq $stamp -or $t -gt $stamp) { $stamp=$t }
+                }
+            }
+        } catch { $scanComplete=$false }
+    }
+    $state='missing'
+    if ($stamp -and $stamp -le $now -and ($now-$stamp).TotalSeconds -lt 120) { $state='working' }
+    elseif ($running) { $state='ready' }
+    elseif (-not $scanComplete) { $state='unknown' }
+    elseif ($readable -and $stamp) { $state='idle' }
+    return @{state=$state;stamp=if($stamp){$stamp.ToString('o')}else{$null}}
+}
+function Write-Probes {
+    $now=[DateTime]::UtcNow; $sources=[ordered]@{}
+    foreach ($probe in $probes) { $sources[$probe.id]=Observe-Probe $probe $now }
+    $value=@{version=1;updatedAt=$now.ToString('o');sources=$sources} | ConvertTo-Json -Compress -Depth 4
+    Write-Atomic (Join-Path $dst 'probe-agents.json') ([Text.Encoding]::UTF8.GetBytes($value))
+}
+$deadline=[DateTime]::UtcNow.AddSeconds($LoopSeconds); $nextProbe=[DateTime]::MinValue
 do {
     foreach ($name in $names) {
-        $from = Join-Path $src $name
-        $to = Join-Path $dst $name
-        $tmp = Join-Path $dst ([Guid]::NewGuid().ToString('N') + '.tmp')
-        $bak = $tmp + '.bak'
         try {
+            $from=Join-Path $src $name; $to=Join-Path $dst $name
             if (-not [IO.File]::Exists($from)) { continue }
-            $bytes = [IO.File]::ReadAllBytes($from)
-            if ([IO.File]::Exists($to)) {
-                $old = [IO.File]::ReadAllBytes($to)
-                if ([Convert]::ToBase64String($old) -eq [Convert]::ToBase64String($bytes)) { continue }
+            $bytes=[IO.File]::ReadAllBytes($from)
+            # Custom hook files must match the status contract; avoid copying unrelated JSON.
+            if ($name -ne 'agents.json') {
+                $row=[Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
+                if ($row.version -ne 1 -or $row.source -ne [IO.Path]::GetFileNameWithoutExtension($name) -or $row.state -notin @('ready','working','tool','waiting','idle','ended','interrupted','unknown')) { continue }
+                $value=@{version=1;source=$row.source;state=$row.state;updatedAt=$row.updatedAt} | ConvertTo-Json -Compress
+                $bytes=[Text.Encoding]::UTF8.GetBytes($value)
             }
-            [IO.File]::WriteAllBytes($tmp,$bytes)
-            if ([IO.File]::Exists($to)) { [IO.File]::Replace($tmp,$to,$bak) }
-            else { [IO.File]::Move($tmp,$to) }
+            Write-Atomic $to $bytes
         } catch { Write-Warning ('Cannot mirror ' + $name + ': ' + $_.Exception.Message) }
-        finally {
-            if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) }
-            if ([IO.File]::Exists($bak)) { [IO.File]::Delete($bak) }
-        }
+    }
+    if ($probes.Count -gt 0 -and [DateTime]::UtcNow -ge $nextProbe) {
+        try { Write-Probes } catch { Write-Warning ('Cannot collect optional probes: ' + $_.Exception.Message) }
+        $nextProbe=[DateTime]::UtcNow.AddSeconds(10)
     }
     if ([DateTime]::UtcNow -ge $deadline) { break }
     Start-Sleep -Seconds $IntervalSeconds

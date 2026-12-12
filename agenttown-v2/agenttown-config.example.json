@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "slots": [
+    {"slot":"upper-1","id":"codex","name":"Codex","source":"hook"},
+    {"slot":"upper-2","id":"claude","name":"Claude Code","source":"hook"},
+    {"slot":"upper-3","id":"hermes","name":"Hermes","source":"optional"},
+    {"slot":"upper-4","id":"pi","name":"Pi","source":"poll"},
+    {"slot":"lower-1","id":"dsh","name":"DSH","source":"poll"},
+    {"slot":"lower-2","id":"omp","name":"OMP","source":"poll"},
+    {"slot":"lower-3","id":"workbuddy","name":"WorkBuddy","source":"optional"},
+    {"slot":"lower-4","id":"orca","name":"Orca","source":"poll"}
+  ]
+}

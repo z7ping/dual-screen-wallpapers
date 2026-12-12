@@ -1,0 +1,59 @@
+"""Browser fixture checks. Install playwright and Chromium; no network or real Agent required."""
+import json
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+ROOT = Path(__file__).resolve().parents[1]
+html = (ROOT / 'agenttown-v2.html').read_text(encoding='utf-8')
+fixture = '''<script>
+const __now = new Date().toISOString();
+window.__rows = {'codex.json':{version:1,source:'codex',state:'working',updatedAt:__now},'claude.json':{version:1,source:'claude',state:'waiting',updatedAt:__now},'agents.json':{version:1,updatedAt:__now,sources:{orca:{state:'working',stamp:__now},pi:{state:'ready'},omp:{state:'idle'},dsh:{state:'missing'}}}};
+const __URL=URL;window.URL=class extends __URL{constructor(u,b){super(u,b==='about:blank'?'https://fixture.invalid/':b)}};
+window.fetch=async u=>{let n=u.pathname.split('/').pop();return {status:window.__rows[n]?200:404,ok:!!window.__rows[n],json:async()=>window.__rows[n]}};
+</script>'''
+
+def bounds(page):
+    assert page.evaluate('Array.from(document.querySelectorAll(".station:not([hidden])")).every(n=>{let r=n.getBoundingClientRect();return r.x>=0&&r.right<=innerWidth&&r.y>=0&&r.bottom<=innerHeight})')
+
+def state(page, agent, expected, actor):
+    item = page.locator(f'[data-agent="{agent}"]')
+    assert item.get_attribute('data-state') == expected
+    assert item.get_attribute('data-actor') == actor
+
+with sync_playwright() as pw:
+    launch = {'headless': True}
+    if os.environ.get('CHROMIUM_EXECUTABLE'):
+        launch['executable_path'] = os.environ['CHROMIUM_EXECUTABLE']
+    browser = pw.chromium.launch(**launch)
+    page = browser.new_page(viewport={'width':3840,'height':1080}); errors=[]
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.set_content(html.replace('<head>', '<head>'+fixture, 1))
+    page.wait_for_function('art.naturalWidth>0 && actors.naturalWidth>0 && walkers.naturalWidth>0 && document.querySelector("#active").textContent==="1"')
+    assert page.locator('.station').count()==8; assert not page.locator('#asset-error').is_visible(); bounds(page)
+    assert page.locator('#recent').inner_text()=='1'; assert page.locator('#waiting').inner_text()=='1'; assert page.locator('#unknown').inner_text()=='3'
+    state(page,'codex','working','working');state(page,'claude','waiting','waiting');state(page,'orca','recent','observed');state(page,'hermes','missing','absent');state(page,'omp','quiet','absent');state(page,'pi','running','standby')
+    assert page.evaluate('decodeHook({version:1,source:"codex",state:"working",updatedAt:new Date(Date.now()-1000000).toISOString()},"codex",Date.now())')=='stale'
+    assert page.evaluate('decodePoll({version:1,updatedAt:new Date(Date.now()-180000).toISOString(),sources:{}},"pi",Date.now())')=='stale'
+    assert page.evaluate('decodePoll({version:1,updatedAt:new Date().toISOString(),sources:{pi:{state:"unknown"}}},"pi",Date.now())')=='unknown'
+    assert page.evaluate('Array.from(document.querySelectorAll(".station .name")).every(n=>n.scrollWidth<=n.clientWidth)')
+    # The 1920/1920 seam corresponds to x=1086, which is between all anchor labels and actors.
+    assert page.evaluate('anchors.every(a=>a.x+110<1086||a.x-110>1086)')
+    # Actual canvas frames must change when a known agent is active.
+    page.wait_for_timeout(150); a=page.evaluate('g.getImageData(550,195,140,100).data.reduce((n,v,i)=>(n+v*(i%13+1))>>>0,0)');page.wait_for_timeout(300);b=page.evaluate('g.getImageData(550,195,140,100).data.reduce((n,v,i)=>(n+v*(i%13+1))>>>0,0)');assert a!=b
+    # Known round ending: independent walking layer transitions to standby.
+    page.evaluate('set(slots[0],"idle")');state(page,'codex','idle','standby');assert page.evaluate('transition.has("upper-1")')
+    page.evaluate('set(slots[0],"unknown")');state(page,'codex','unknown','absent');assert not page.evaluate('transition.has("upper-1")')
+    assert page.evaluate('(()=>{try{validateConfig({version:1,slots:[{slot:"upper-3",id:"codex"}]});return false}catch{return true}})()')
+    assert page.evaluate('(()=>{try{validateConfig({version:1,slots:[{slot:"upper-3",id:"../secret"}]});return false}catch{return true}})()')
+    # Reload actual renderer with a configured probe and disabled workbench.
+    config={'version':1,'slots':[{'slot':'upper-3','id':'myagent','name':'My Agent','source':'probe'},{'slot':'lower-3','enabled':False}]}
+    f2=fixture.replace('</script>',f'window.__rows["agenttown-config.json"]={json.dumps(config)};window.__rows["probe-agents.json"]={{version:1,updatedAt:__now,sources:{{myagent:{{state:"working",stamp:__now}}}}}};</script>')
+    page2=browser.new_page(viewport={'width':3840,'height':1080});page2.on('pageerror',lambda e: errors.append(str(e)));page2.set_content(html.replace('<head>','<head>'+f2,1));page2.wait_for_function('document.querySelector(\'[data-agent="myagent"]\')?.dataset.state==="recent"');state(page2,'myagent','recent','observed');assert page2.locator('[data-agent="workbuddy"]').is_hidden();bounds(page2)
+    # Capture a rich but clearly fixture-only visual, no fake real Agent states.
+    page.evaluate('window.__rows["hermes.json"]={version:1,source:"hermes",state:"ready",updatedAt:new Date().toISOString()};window.__rows["workbuddy.json"]={version:1,source:"workbuddy",state:"tool",updatedAt:new Date().toISOString()};window.__rows["agents.json"].sources.dsh={state:"working",stamp:new Date().toISOString()};window.__rows["codex.json"].state="working"')
+    page.wait_for_function('document.querySelector(\'[data-agent="workbuddy"]\').dataset.state==="tool"');page.wait_for_timeout(300);page.evaluate('document.getElementById("mode").textContent="浏览器测试夹具 · 非真实 Agent 数据"');
+    if os.environ.get('CAPTURE_PREVIEW'): page.screenshot(path=os.environ['CAPTURE_PREVIEW'])
+    page.set_viewport_size({'width':1920,'height':1080});page.wait_for_timeout(150);bounds(page)
+    assert not errors, errors
+    print('PASS: embedded 3 assets; 8 desks; status modes; expiry; animated frames; walking transition; config validation; probe mapping; disabled desk; 3840/1920 bounds; no JS errors')
+    browser.close()
