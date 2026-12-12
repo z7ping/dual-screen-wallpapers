@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentTown V2 · 落日研发中心</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#211a20;color:#f6e9d8;font:16px 'Microsoft YaHei',system-ui,sans-serif}
+#stage{position:absolute;left:50%;top:50%;width:2172px;height:724px;transform-origin:center;overflow:hidden;background:#211a20}
+#art,#fx{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}#art{object-fit:cover}#fx{z-index:1}
+#stations{position:absolute;inset:0;z-index:2;pointer-events:none}.station{position:absolute;display:flex;align-items:center;justify-content:space-between;gap:9px;height:30px;padding:3px 8px;background:linear-gradient(110deg,#251f22,#382e2b);border:1px solid #6d5542;border-radius:6px;box-shadow:0 2px 7px #17121888;color:#f7ecdd;font-size:15px;white-space:nowrap;overflow:hidden}.station .name{font-weight:650;overflow:hidden;text-overflow:ellipsis}.status{font-size:12px;color:var(--state);display:flex;align-items:center;gap:5px}.dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}.station[data-active=true] .dot{box-shadow:0 0 7px currentColor}.station[data-active=true]{border-color:color-mix(in srgb,var(--state),#6d5542 65%)}
+#board{position:absolute;z-index:2;left:55px;top:205px;width:222px;height:207px;padding:12px 14px;background:linear-gradient(145deg,#28212a,#241c24);border:2px solid #675045;border-radius:5px;box-shadow:0 3px 12px #160f14bb;transform:perspective(800px) rotateY(8deg) rotateZ(2deg)}#board h1{font-size:19px;margin:0 0 3px;font-weight:650;letter-spacing:.2px}#board .sub{font-size:11px;color:#d2b89d;letter-spacing:1px}.summary{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:7px}.summary div{font-size:12px;color:#c7b9ac}.summary strong{display:block;font-size:20px;line-height:1.2;color:#f4e2ca;font-variant-numeric:tabular-nums}.note{font-size:11px;color:#c7b9ac;margin-top:7px;line-height:1.4}
+#mode{position:absolute;z-index:3;right:35px;bottom:75px;font-size:12px;color:#e9cfae;background:#231d24d9;border:1px solid #7b604b;padding:5px 10px;border-radius:4px}#asset-error{position:absolute;inset:110px 250px;display:none;place-content:center;text-align:center;z-index:4;background:#211a20;color:#f3dcc5;font-size:24px;line-height:1.8}#asset-error.on{display:grid}
+</style>
+</head>
+<body><main id="stage"><img id="art" src="scene.webp" alt=""><canvas id="fx" width="2172" height="724"></canvas><div id="stations"></div><aside id="board"><h1>AgentTown V2</h1><div class="sub">LOCAL OBSERVATORY</div><div class="summary"><div><strong id="active">0</strong>Hook 活动</div><div><strong id="recent">0</strong>近期文件活动</div><div><strong id="waiting">0</strong>等待确认</div><div><strong id="unknown">8</strong>未确认</div></div><div class="note">仅显示观测信号<br>不代表任务进度或会话总数</div></aside><div id="mode">等待状态数据</div><div id="asset-error">缺少 V2 美术素材 scene.webp<br>请将方案 C 素材放在 HTML 同目录</div></main>
+<script>
+'use strict';
+const W=2172,H=724,stage=document.getElementById('stage'),art=document.getElementById('art');
+function fit(){stage.style.transform='translate(-50%,-50%) scale('+Math.max(innerWidth/W,innerHeight/H)+')'}addEventListener('resize',fit);fit();
+function assetError(){document.getElementById('asset-error').classList.add('on')}art.addEventListener('error',assetError);if(art.complete&&!art.naturalWidth)assetError();
+// The approved C artwork has eight visual desks. Change id/name/source to reassign a desk; do not invent additional slots.
+// hook = existing per-agent JSON; poll = existing agents.json; optional = unconnected until a compatible JSON is provided.
+const slots=[
+ {id:'codex',name:'Codex',source:'hook',x:503,y:99,w:164,screen:[491,136,69,49]},
+ {id:'claude',name:'Claude Code',source:'hook',x:780,y:116,w:196,screen:[773,158,48,45]},
+ {id:'hermes',name:'Hermes',source:'optional',x:1047,y:121,w:164,screen:[1056,159,65,47]},
+ {id:'pi',name:'Pi',source:'poll',x:1349,y:131,w:135,screen:[1436,182,45,38]},
+ {id:'dsh',name:'DSH',source:'poll',x:531,y:376,w:166,screen:[483,415,68,65]},
+ {id:'omp',name:'OMP',source:'poll',x:829,y:375,w:155,screen:[805,419,69,62]},
+ {id:'workbuddy',name:'WorkBuddy',source:'optional',x:1157,y:375,w:170,screen:[1122,429,43,57]},
+ {id:'orca',name:'Orca',source:'poll',x:1496,y:327,w:165,screen:[1659,397,48,46]}
+];
+const status={working:['执行','#8bd9b2'],tool:['工具','#8ed0e9'],waiting:['待确认','#f5c47c'],idle:['轮次结束','#b6c0c5'],ended:['会话结束','#a0aeb6'],interrupted:['中断','#f1a392'],ready:['就绪','#a5d7d8'],recent:['近期活动','#d5c29b'],running:['进程存在','#d5c29b'],quiet:['无近期活动','#b6c0c5'],missing:['未接入','#adabb2'],stale:['状态过期','#b5a7bd'],offline:['不可读','#e0a6a6'],unknown:['未知','#adabb2'],preview:['预览','#adabb2']};
+const $=id=>document.getElementById(id),nodes={},states={};
+for(const s of slots){const n=document.createElement('div');n.className='station';n.style.left=s.x+'px';n.style.top=s.y+'px';n.style.width=s.w+'px';const name=document.createElement('span');name.className='name';name.textContent=s.name;const st=document.createElement('span');st.className='status';const dot=document.createElement('i');dot.className='dot';const label=document.createElement('span');st.append(dot,label);n.append(name,st);$('stations').append(n);nodes[s.id]={n,label};states[s.id]='missing'}
+const hookStates=new Set(['ready','working','tool','waiting','idle','ended','interrupted','unknown']);const isActive=s=>s==='working'||s==='tool';
+function set(s,key){if(!status[key])key='unknown';states[s.id]=key;const [label,color]=status[key],v=nodes[s.id];v.label.textContent=label;v.n.style.setProperty('--state',color);v.n.dataset.active=String(isActive(key)||key==='recent');v.n.title=s.source==='poll'?'文件/进程推测信号':'最近一次 Hook 事件'}
+function summary(){const a=Object.values(states);$('active').textContent=a.filter(isActive).length;$('recent').textContent=a.filter(x=>x==='recent').length;$('waiting').textContent=a.filter(x=>x==='waiting').length;$('unknown').textContent=a.filter(x=>['missing','stale','offline','unknown','preview'].includes(x)).length}
+function decodeHook(row,id,now){if(!row||row.version!==1||row.source!==id||!hookStates.has(row.state))return 'unknown';if(row.updatedAt===null&&row.state==='unknown')return 'missing';const t=Date.parse(row.updatedAt);if(!Number.isFinite(t)||t>now+60000)return 'unknown';return now-t>900000?'stale':row.state}
+function decodePoll(data,id,now){if(!data||data.version!==1||!data.sources)return 'unknown';const t=Date.parse(data.updatedAt);if(!Number.isFinite(t)||t>now+60000)return 'unknown';if(now-t>120000)return 'stale';const row=data.sources[id];if(!row)return 'missing';if(row.state==='missing')return 'missing';if(row.state==='ready')return 'running';if(row.state==='idle')return 'quiet';if(row.state!=='working')return 'unknown';const stamp=Date.parse(row.stamp);if(!Number.isFinite(stamp)||stamp>now+60000)return 'unknown';return now-stamp<120000?'recent':'quiet'}
+async function readJson(name){const c=new AbortController(),timer=setTimeout(()=>c.abort(),2500);try{const u=new URL(name,location.href);u.searchParams.set('_',String(Date.now()));const r=await fetch(u,{cache:'no-store',signal:c.signal});if(r.status===404)return null;if(!r.ok)throw Error('read');return await r.json()}finally{clearTimeout(timer)}}
+const demo=new URLSearchParams(location.search).get('demo')==='1';let demoTick=0;
+async function poll(){if(!document.hidden){if(demo){const sequence=['working','tool','waiting','idle','ready'];for(const [i,s] of slots.entries())set(s,s.source==='optional'?'missing':s.source==='poll'?(i+demoTick)%3===0?'recent':'quiet':sequence[(i+demoTick)%sequence.length]);demoTick++;$('mode').textContent='演示模式 · 非真实 Agent 数据'}else if(location.protocol==='file:'){slots.forEach(s=>set(s,'preview'));$('mode').textContent='静态预览 · Lively 或本地 HTTP 可读取状态'}else{const p=readJson('agents.json').then(data=>slots.filter(s=>s.source==='poll').forEach(s=>set(s,data?decodePoll(data,s.id,Date.now()):'missing'))).catch(()=>slots.filter(s=>s.source==='poll').forEach(s=>set(s,'offline')));await Promise.all([p,...slots.filter(s=>s.source!=='poll').map(async s=>{try{const data=await readJson(s.id+'.json');set(s,data?decodeHook(data,s.id,Date.now()):'missing')}catch{set(s,'offline')}})]);$('mode').textContent='本地只读 · Hook / 文件活动'}summary()}setTimeout(poll,demo?4200:2000)}
+slots.forEach(s=>set(s,'missing'));summary();poll();
+// Static art + lightweight 2D effects; only actual observed activity activates monitor effects.
+const g=$('fx').getContext('2d');function glow(x,y,r,c,a){g.save();g.globalAlpha=a;const v=g.createRadialGradient(x,y,0,x,y,r);v.addColorStop(0,c);v.addColorStop(1,'transparent');g.fillStyle=v;g.fillRect(x-r,y-r,r*2,r*2);g.restore()}
+function frame(ms){requestAnimationFrame(frame);if(document.hidden||ms-last<1000/12||!g)return;last=ms;const t=ms/1000;g.clearRect(0,0,W,H);if(!art.naturalWidth)return;glow(1930,229,45,'#ffd1a0',.035+.015*Math.sin(t*.35));glow(1762,540,27,'#ffc783',.075+.025*Math.sin(t*.9));for(const s of slots){const key=states[s.id],[x,y,w,h]=s.screen,color=status[key][1];if(isActive(key)||key==='recent'){glow(x+w/2,y+h/2,55,color,.09+.035*Math.sin(t*1.6+s.x));g.save();g.globalAlpha=key==='recent'?.09:.18;g.fillStyle=color;g.fillRect(x,y+(t*12+s.x)%h,w,2);g.restore()}else if(key==='waiting'){glow(s.x+s.w-12,s.y+14,23,color,.15+.07*Math.sin(t*2))}}}let last=-100;requestAnimationFrame(frame);
+</script></body></html>
