@@ -45,10 +45,16 @@ with sync_playwright() as pw:
     page.evaluate('set(slots[0],"unknown")');state(page,'codex','unknown','absent');assert not page.evaluate('transition.has("upper-1")')
     assert page.evaluate('(()=>{try{validateConfig({version:1,slots:[{slot:"upper-3",id:"codex"}]});return false}catch{return true}})()')
     assert page.evaluate('(()=>{try{validateConfig({version:1,slots:[{slot:"upper-3",id:"../secret"}]});return false}catch{return true}})()')
+    # FPS config and deterministic scheduler across common refresh rates.
+    assert page.evaluate('animationFps') == 30
+    assert page.evaluate('[12,30,60].every(fps=>validateFps({fps})===fps)')
+    assert page.evaluate('(()=>{try{validateConfig({version:1,slots:[],fps:25});return false}catch{return true}})()')
+    assert page.evaluate('(()=>{try{validateConfig({version:1,slots:[],fps:"60"});return false}catch{return true}})()')
+    assert page.evaluate('''()=>{for(const hz of [60,120,144])for(const fps of [2,12,30,60]){nextFrame=null;lastRate=0;let count=0;for(let n=0;n<hz*10;n++)if(frameDue(n*1000/hz,fps))count++;if(Math.abs(count-fps*10)>1){nextFrame=null;return false}}nextFrame=null;lastRate=0;const ok=frameDue(0,30)&&frameDue(100000,30)&&!frameDue(100001,30);nextFrame=null;return ok}''')
     # Reload actual renderer with a configured probe and disabled workbench.
-    config={'version':1,'slots':[{'slot':'upper-3','id':'myagent','name':'My Agent','source':'probe'},{'slot':'lower-3','enabled':False}]}
+    config={'version':1,'fps':60,'slots':[{'slot':'upper-3','id':'myagent','name':'My Agent','source':'probe'},{'slot':'lower-3','enabled':False}]}
     f2=fixture.replace('</script>',f'window.__rows["agenttown-config.json"]={json.dumps(config)};window.__rows["probe-agents.json"]={{version:1,updatedAt:__now,sources:{{myagent:{{state:"working",stamp:__now}}}}}};</script>')
-    page2=browser.new_page(viewport={'width':3840,'height':1080});page2.on('pageerror',lambda e: errors.append(str(e)));page2.set_content(html.replace('<head>','<head>'+f2,1));page2.wait_for_function('document.querySelector(\'[data-agent="myagent"]\')?.dataset.state==="recent"');state(page2,'myagent','recent','observed');assert page2.locator('[data-agent="workbuddy"]').is_hidden();bounds(page2)
+    page2=browser.new_page(viewport={'width':3840,'height':1080});page2.on('pageerror',lambda e: errors.append(str(e)));page2.set_content(html.replace('<head>','<head>'+f2,1));page2.wait_for_function('document.querySelector(\'[data-agent="myagent"]\')?.dataset.state==="recent"');state(page2,'myagent','recent','observed');assert page2.locator('[data-agent="workbuddy"]').is_hidden();bounds(page2);assert page2.evaluate('animationFps')==60
     # Capture a rich but clearly fixture-only visual, no fake real Agent states.
     page.evaluate('window.__rows["hermes.json"]={version:1,source:"hermes",state:"ready",updatedAt:new Date().toISOString()};window.__rows["workbuddy.json"]={version:1,source:"workbuddy",state:"tool",updatedAt:new Date().toISOString()};window.__rows["agents.json"].sources.dsh={state:"working",stamp:new Date().toISOString()};window.__rows["codex.json"].state="working"')
     page.wait_for_function('document.querySelector(\'[data-agent="workbuddy"]\').dataset.state==="tool"');page.wait_for_timeout(300);page.evaluate('document.getElementById("mode").textContent="浏览器测试夹具 · 非真实 Agent 数据"');
