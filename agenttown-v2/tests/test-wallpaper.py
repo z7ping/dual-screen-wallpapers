@@ -36,6 +36,18 @@ with sync_playwright() as pw:
     assert page.evaluate('decodePoll({version:1,updatedAt:new Date(Date.now()-180000).toISOString(),sources:{}},"pi",Date.now())')=='stale'
     assert page.evaluate('decodePoll({version:1,updatedAt:new Date().toISOString(),sources:{pi:{state:"unknown"}}},"pi",Date.now())')=='unknown'
     assert page.evaluate('Array.from(document.querySelectorAll(".station .name")).every(n=>n.scrollWidth<=n.clientWidth)')
+    # Recent events cannot assert current session activity or survive a dead mirror.
+    assert page.evaluate('decodeHook({version:1,source:"codex",state:"working",updatedAt:new Date(Date.now()-121000).toISOString()},"codex",Date.now())')=='stale'
+    assert page.evaluate('decodeHook({version:1,source:"codex",state:"idle",updatedAt:new Date(Date.now()-121000).toISOString()},"codex",Date.now())')=='idle'
+    assert page.evaluate('decodePoll({version:1,updatedAt:new Date().toISOString(),sources:[]},"pi",Date.now())')=='unknown'
+    page.evaluate('window.__rows["mirror-observations.json"]={version:1,updatedAt:new Date().toISOString(),files:{"codex.json":{state:"missing"},"claude.json":{state:"unknown"},"agents.json":{state:"offline"}}}')
+    page.wait_for_function('document.querySelector(\'[data-agent="codex"]\').dataset.state==="missing"')
+    state(page,'codex','missing','absent');state(page,'claude','unknown','absent');state(page,'orca','offline','absent')
+    page.evaluate('window.__rows["mirror-observations.json"].updatedAt=new Date(Date.now()-121000).toISOString()')
+    page.wait_for_function('document.querySelector(\'[data-agent="codex"]\').dataset.state==="stale"')
+    state(page,'codex','stale','absent')
+    page.evaluate('delete window.__rows["mirror-observations.json"]')
+    page.wait_for_function('document.querySelector(\'[data-agent="codex"]\').dataset.state==="working"')
     # The 1920/1920 seam corresponds to x=1086, which is between all anchor labels and actors.
     assert page.evaluate('anchors.every(a=>a.x+110<1086||a.x-110>1086)')
     # Actual canvas frames must change when a known agent is active.

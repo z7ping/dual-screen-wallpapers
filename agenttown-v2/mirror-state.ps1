@@ -18,7 +18,7 @@ if (Test-Path -LiteralPath $configPath -PathType Leaf) {
         $cfg = Get-Content -Raw -LiteralPath $configPath -Encoding UTF8 | ConvertFrom-Json
         if ($cfg.version -ne 1 -or @($cfg.slots).Count -gt 8) { throw 'Invalid V2 configuration' }
         foreach ($slot in @($cfg.slots)) {
-            if ($slot.enabled -eq $false -or $slot.id -notmatch '^[a-z0-9][a-z0-9_-]{0,39}$' -or $slot.id -in @('agents','probe-agents','agenttown-config')) { continue }
+            if ($slot.enabled -eq $false -or $slot.id -notmatch '^[a-z0-9][a-z0-9_-]{0,39}$' -or $slot.id -in @('agents','probe-agents','agenttown-config','mirror-observations')) { continue }
             if ($slot.source -eq 'probe') { $probes += $slot }
             elseif ($slot.source -in @('hook','optional') -or -not $slot.source) { $names += ($slot.id + '.json') }
         }
@@ -78,23 +78,40 @@ function Write-Probes {
     $value=@{version=1;updatedAt=$now.ToString('o');sources=$sources} | ConvertTo-Json -Compress -Depth 4
     Write-Atomic (Join-Path $dst 'probe-agents.json') ([Text.Encoding]::UTF8.GetBytes($value))
 }
+# Snapshot only approved status fields; never overwrite direct V2 adapter files.
+function Read-Observation([string]$name) {
+    $from=Join-Path $src $name
+    try { $bytes=[IO.File]::ReadAllBytes($from) }
+    catch [IO.FileNotFoundException] { return @{state='missing'} }
+    catch [IO.DirectoryNotFoundException] { return @{state='missing'} }
+    catch { return @{state='offline'} }
+    try {
+        $row=[Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
+        if ($null -eq $row -or $row.version -ne 1) { return @{state='unknown'} }
+        if ($name -eq 'agents.json') {
+            if ($null -eq $row.sources -or $row.sources -isnot [System.Management.Automation.PSCustomObject]) { return @{state='unknown'} }
+            $clean=[ordered]@{}
+            foreach ($prop in $row.sources.PSObject.Properties) {
+                if ($prop.Name -notmatch '^[a-z0-9][a-z0-9_-]{0,39}$') { continue }
+                $v=$prop.Value
+                if ($null -eq $v -or $v.state -notin @('working','ready','idle','missing','unknown')) { $clean[$prop.Name]=@{state='unknown'}; continue }
+                $clean[$prop.Name]=@{state=$v.state;stamp=$v.stamp}
+            }
+            return @{state='ok';data=@{version=1;updatedAt=$row.updatedAt;sources=$clean}}
+        }
+        if ($row.source -ne [IO.Path]::GetFileNameWithoutExtension($name) -or $row.state -notin @('ready','working','tool','waiting','idle','ended','interrupted','unknown')) { return @{state='unknown'} }
+        return @{state='ok';data=@{version=1;source=$row.source;state=$row.state;updatedAt=$row.updatedAt}}
+    } catch { return @{state='unknown'} }
+}
+function Write-MirrorSnapshot {
+    $files=[ordered]@{}
+    foreach ($name in $names) { $files[$name]=Read-Observation $name }
+    $payload=@{version=1;updatedAt=[DateTime]::UtcNow.ToString('o');files=$files} | ConvertTo-Json -Compress -Depth 8
+    Write-Atomic (Join-Path $dst 'mirror-observations.json') ([Text.Encoding]::UTF8.GetBytes($payload))
+}
 $deadline=[DateTime]::UtcNow.AddSeconds($LoopSeconds); $nextProbe=[DateTime]::MinValue
 do {
-    foreach ($name in $names) {
-        try {
-            $from=Join-Path $src $name; $to=Join-Path $dst $name
-            if (-not [IO.File]::Exists($from)) { continue }
-            $bytes=[IO.File]::ReadAllBytes($from)
-            # Custom hook files must match the status contract; avoid copying unrelated JSON.
-            if ($name -ne 'agents.json') {
-                $row=[Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
-                if ($row.version -ne 1 -or $row.source -ne [IO.Path]::GetFileNameWithoutExtension($name) -or $row.state -notin @('ready','working','tool','waiting','idle','ended','interrupted','unknown')) { continue }
-                $value=@{version=1;source=$row.source;state=$row.state;updatedAt=$row.updatedAt} | ConvertTo-Json -Compress
-                $bytes=[Text.Encoding]::UTF8.GetBytes($value)
-            }
-            Write-Atomic $to $bytes
-        } catch { Write-Warning ('Cannot mirror ' + $name + ': ' + $_.Exception.Message) }
-    }
+    try { Write-MirrorSnapshot } catch { Write-Warning ('Cannot publish mirror observation: ' + $_.Exception.Message) }
     if ($probes.Count -gt 0 -and [DateTime]::UtcNow -ge $nextProbe) {
         try { Write-Probes } catch { Write-Warning ('Cannot collect optional probes: ' + $_.Exception.Message) }
         $nextProbe=[DateTime]::UtcNow.AddSeconds(10)
