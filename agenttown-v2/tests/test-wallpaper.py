@@ -48,6 +48,19 @@ with sync_playwright() as pw:
     state(page,'codex','stale','absent')
     page.evaluate('delete window.__rows["mirror-observations.json"]')
     page.wait_for_function('document.querySelector(\'[data-agent="codex"]\').dataset.state==="working"')
+    # Timestamp provenance and two-line plaque rendering.
+    assert page.evaluate('ageText(0,18000)')=='18秒前'
+    assert page.evaluate('ageText(null,18000)')==''
+    assert page.evaluate('ageText(19000,18000)')=='时间偏差'
+    assert page.evaluate('observation({source:"poll",id:"pi"},{version:1,updatedAt:new Date().toISOString(),sources:{pi:{state:"ready"}}},Date.now()).kind')=='检测'
+    assert page.evaluate('observation({source:"hook",id:"codex"},{version:1,source:"codex",state:"tool",updatedAt:new Date().toISOString()},Date.now()).kind')=='事件'
+    assert page.locator('[data-agent="codex"] .status').inner_text()=='最近任务活动'
+    assert page.locator('[data-agent="codex"] .source').inner_text()=='Hook'
+    assert page.locator('[data-agent="codex"] .age').inner_text().startswith('事件 ')
+    assert page.locator('[data-agent="orca"] .age').inner_text().startswith('文件 ')
+    assert page.locator('[data-agent="pi"] .age').inner_text().startswith('检测 ')
+    assert page.locator('[data-agent="hermes"] .age').inner_text()=='未收到数据'
+    assert page.evaluate('Array.from(document.querySelectorAll(".station")).every(n=>{let a=anchors.find(s=>s.slot===n.dataset.slot);return n.offsetTop+n.offsetHeight<a.screen[1]})')
     # The 1920/1920 seam corresponds to x=1086, which is between all anchor labels and actors.
     assert page.evaluate('anchors.every(a=>a.x+110<1086||a.x-110>1086)')
     # Actual canvas frames must change when a known agent is active.
