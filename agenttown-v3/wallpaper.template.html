@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgentTown V3 · 落日研发中心</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#211a20;color:#f3e8dc;font:16px 'Microsoft YaHei',system-ui,sans-serif}
+#stage{position:absolute;left:50%;top:50%;width:2172px;height:724px;transform-origin:center;overflow:hidden;background:#211a20}
+#art,#fx{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}#fx{z-index:1}#stations{position:absolute;inset:0;z-index:2;pointer-events:none}
+#art{filter:var(--tone,none)}
+#stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 56% 43%,transparent 48%,#1b09172a)}
+.station{position:absolute;display:flex;align-items:center;justify-content:center;gap:9px;height:26px;width:182px;color:#fff1d4;background:linear-gradient(#483530,#281f23 50%,#34272a);border:1px solid #9b7351;border-radius:3px;box-shadow:0 2px 3px #180e13a6,inset 0 1px #ffdb9733;font:12px 'Microsoft YaHei UI',sans-serif;white-space:nowrap}
+.station[hidden],.source,.age:empty{display:none}
+.station:before,.station:after{content:"";width:2px;height:2px;border-radius:50%;background:#997451;box-shadow:0 1px #180d11;position:absolute;left:5px}
+.station:after{left:auto;right:5px}
+.station-head,.station-line,.status{display:flex;align-items:center;min-width:0;gap:5px}
+.station-head{max-width:80px;font:bold 13px 'Segoe UI',sans-serif}
+.name{overflow:hidden;text-overflow:ellipsis}
+.status{color:var(--state);font-size:11px}.dot{width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor}
+.age{font:11px 'Segoe UI',sans-serif;color:#dbc5af;font-variant-numeric:tabular-nums}
+.station[data-actor=absent]{opacity:.84}.station[data-actor=absent] .dot{box-shadow:none}
+.station[data-state=waiting]{border-color:#ffc56e;box-shadow:0 0 10px #ffac4466}
+#board{position:absolute;z-index:2;left:54px;top:109px;width:247px;color:#ffe6bd;transform:perspective(900px) rotateY(7deg) rotateZ(3deg);transform-origin:left top;font:12px 'Microsoft YaHei UI',sans-serif}
+header,.calendar,.summary,footer{display:flex;align-items:center;justify-content:space-between}
+header{font:bold 13px 'Segoe UI';letter-spacing:3px}header span{font:10px 'Segoe UI';letter-spacing:1px;color:#e2b07b}
+.calendar{margin:8px 0 10px}#clock{font:300 46px/1.1 'Segoe UI',sans-serif;letter-spacing:1px;font-variant-numeric:tabular-nums;text-shadow:0 0 12px #ffa76040}
+#date{color:#ecd3b4;text-align:right;line-height:1.65;white-space:pre}
+.summary{border-block:1px solid #b68d654d;padding:7px 0;color:#dec8b2;font-size:11px}
+.summary strong{display:block;font:500 18px 'Segoe UI';color:#fff1db}
+#waiting{color:#ffc474}footer{margin-top:10px;font-size:10px;color:#ddbe9c}
+#mode[data-demo=true]{color:#ffd188}#asset-error{display:none}#asset-error.on{display:block;position:absolute;top:40%;left:40%;z-index:5}
+</style></head>
+<body><main id="stage"><img id="art" src="data:image/webp;base64,__SCENE_BASE64__" alt=""><canvas id="fx" width="2172" height="724"></canvas><div id="stations"></div>
+<aside id="board">
+<header>AGENT TOWN<span>STUDIO 03</span></header>
+<div class="calendar"><time id="clock"></time><span id="date"></span></div>
+<div class="summary"><div><strong id="active">0</strong>近期活跃</div><div><strong id="recent">0</strong>文件活动</div><div><strong id="waiting">0</strong>审批请求</div><div><strong id="unknown">8</strong>未确认</div></div>
+<footer><span id="mode">等待观测</span><span id="period"></span></footer></aside>
+<div id="asset-error">场景加载失败，请检查文件</div></main>
+<script>
+'use strict';
+const W=2172,H=724, $=id=>document.getElementById(id), stage=$('stage'),art=$('art');
+function fit(){const k=innerWidth/innerHeight>=W/H?innerWidth/W:Math.min(innerWidth/W,innerHeight/H);stage.style.transform='translate(-50%,-50%) scale('+k+')'}addEventListener('resize',fit);fit();
+function assetError(){ $('asset-error').classList.add('on') }art.addEventListener('error',assetError);if(art.complete&&!art.naturalWidth)assetError();
+// Eight physical anchor positions are derived from the approved two-story art. Agent assignments are data, not geometry.
+const anchors=[
+ {slot:'upper-1',x:618,y:163,chair:598,screen:[571,205,96,45],base:283,floor:346,sprite:0},
+ {slot:'upper-2',x:928,y:163,chair:918,screen:[884,205,96,45],base:283,floor:346,sprite:1},
+ {slot:'upper-3',x:1338,y:163,chair:1336,screen:[1289,205,96,45],base:283,floor:346,sprite:2},
+ {slot:'upper-4',x:1684,y:163,chair:1691,screen:[1628,205,97,45],base:283,floor:346,sprite:3},
+ {slot:'lower-1',x:618,y:432,chair:598,screen:[571,474,96,43],base:552,floor:621,sprite:4},
+ {slot:'lower-2',x:928,y:432,chair:918,screen:[884,474,96,43],base:552,floor:621,sprite:5},
+ {slot:'lower-3',x:1338,y:432,chair:1336,screen:[1289,474,96,43],base:552,floor:621,sprite:6},
+ {slot:'lower-4',x:1654,y:432,chair:1668,screen:[1605,474,97,43],base:552,floor:621,sprite:7}
+];
+const defaults=[
+ {slot:'upper-1',id:'codex',name:'Codex',source:'hook'}, {slot:'upper-2',id:'claude',name:'Claude Code',source:'hook'},
+ {slot:'upper-3',id:'hermes',name:'Hermes',source:'optional'}, {slot:'upper-4',id:'pi',name:'Pi',source:'poll'},
+ {slot:'lower-1',id:'dsh',name:'DSH',source:'poll'}, {slot:'lower-2',id:'omp',name:'OMP',source:'poll'},
+ {slot:'lower-3',id:'workbuddy',name:'WorkBuddy',source:'optional'}, {slot:'lower-4',id:'orca',name:'Orca',source:'poll'}
+];
+const status={working:['活跃','#a4e5bd'],tool:['调用工具','#a0dcf1'],waiting:['请求审批','#ffd18b'],idle:['轮次结束','#d0c6b8'],ended:['会话结束','#c1b7b0'],interrupted:['中断','#f4a58d'],ready:['已启动','#b8d4d4'],recent:['文件活动','#e5c99b'],running:['已就绪','#d5c29b'],quiet:['暂无活动','#c4bdb5'],missing:['无数据','#b7afb0'],stale:['已过期','#c1acbd'],offline:['不可读','#efb0a7'],unknown:['未知','#b7afb0'],preview:['预览','#b7afb0']};
+const hookStates=new Set(['ready','working','tool','waiting','idle','ended','interrupted','unknown']),unknownStates=new Set(['missing','stale','offline','unknown','preview']);
+const isActive=s=>s==='working'||s==='tool';
+function actorMode(s){if(isActive(s))return 'working';if(s==='waiting')return 'waiting';if(s==='recent')return 'observed';if(['ready','running','idle','ended','interrupted'].includes(s))return 'standby';return 'absent'}
+const ACTIVE_EVENT_TTL=120000, HOOK_EVENT_TTL=900000, COLLECT_TTL=120000, FUTURE_SKEW=60000;
+function objectRecord(x){return x!==null&&typeof x==='object'&&!Array.isArray(x)}
+function validStamp(value,now){if(typeof value!=='string')return null;const t=Date.parse(value);return Number.isFinite(t)&&t<=now+FUTURE_SKEW?t:null}
+function decodeHook(row,id,now){
+ if(!objectRecord(row)||row.version!==1||row.source!==id||!hookStates.has(row.state))return 'unknown';
+ if(row.updatedAt===null&&row.state==='unknown')return 'missing';
+ const t=validStamp(row.updatedAt,now);if(t===null)return 'unknown';
+ const ttl=['working','tool','waiting'].includes(row.state)?ACTIVE_EVENT_TTL:HOOK_EVENT_TTL;
+ return now-t>=ttl?'stale':row.state;
+}
+function decodePoll(data,id,now){
+ if(!objectRecord(data)||data.version!==1||!objectRecord(data.sources))return 'unknown';
+ const t=validStamp(data.updatedAt,now);if(t===null)return 'unknown';if(now-t>=COLLECT_TTL)return 'stale';
+ if(!Object.hasOwn(data.sources,id))return 'missing';const row=data.sources[id];if(!objectRecord(row))return 'unknown';
+ if(row.state==='missing')return 'missing';if(row.state==='ready')return 'running';
+ if(row.state==='idle')return 'quiet';if(row.state!=='working')return 'unknown';
+ const stamp=validStamp(row.stamp,now);if(stamp===null)return 'unknown';
+ return now-stamp<ACTIVE_EVENT_TTL?'recent':'quiet';
+}
+// Mirror snapshots describe source health and observation data atomically.
+// An existing but invalid or stale snapshot must never fall back to an old copied event.
+function mirrorEntry(snapshot,name,now){
+ if(!objectRecord(snapshot)||snapshot.version!==1||!objectRecord(snapshot.files))return {state:'unknown'};
+ const stamp=validStamp(snapshot.updatedAt,now);if(stamp===null)return {state:'unknown'};
+ if(now-stamp>=COLLECT_TTL)return {state:'stale'};
+ if(!Object.hasOwn(snapshot.files,name))return {state:'missing'};
+ const row=snapshot.files[name];if(!objectRecord(row))return {state:'unknown'};
+ if(row.state==='ok')return objectRecord(row.data)?{state:'ok',data:row.data}:{state:'unknown'};
+ return {state:['missing','offline','unknown'].includes(row.state)?row.state:'unknown'};
+}
+const FPS_OPTIONS=new Set([12,30,60]);let animationFps=30;
+function validateFps(data){const fps=data?.fps??30;if(!FPS_OPTIONS.has(fps))throw Error('invalid fps');return fps}
+function validateConfig(data){
+ validateFps(data);
+ const base=defaults.map(s=>({...s,enabled:true}));if(data===null)return base;
+ if(!data||data.version!==1||!Array.isArray(data.slots)||data.slots.length>anchors.length)throw Error('config shape');
+ const seen=new Set();for(const x of data.slots){if(!x||!anchors.some(a=>a.slot===x.slot)||seen.has(x.slot))throw Error('invalid/duplicate slot');seen.add(x.slot);const i=base.findIndex(a=>a.slot===x.slot),d={...base[i]};for(const key of ['id','name','source','enabled'])if(Object.hasOwn(x,key))d[key]=x[key];if(typeof d.enabled!=='boolean'||typeof d.id!=='string'||!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(d.id)||typeof d.name!=='string'||!d.name.trim()||d.name.length>32||['agents','probe-agents','agenttown-config','mirror-observations'].includes(d.id)||!['hook','poll','optional','probe','local'].includes(d.source))throw Error('invalid assignment');d.name=d.name.trim();base[i]=d}
+ const ids=base.filter(s=>s.enabled).map(s=>s.id);if(new Set(ids).size!==ids.length)throw Error('duplicate agent');return base;
+}
+// Use only validated observation timestamps, never render time as an event time.
+function observation(s,data,now){
+ const polled=['poll','probe'].includes(s.source);
+ const key=polled?decodePoll(data,s.id,now):decodeHook(data,s.id,now);
+ if(['unknown','missing','offline'].includes(key))return {key};
+ if(polled){
+   const collector=validStamp(data.updatedAt,now);
+   if(collector===null)return {key};
+   if(now-collector>=COLLECT_TTL)return {key,stamp:collector,kind:'采集'};
+   const row=data.sources[s.id];
+   if(key==='recent')return {key,stamp:validStamp(row.stamp,now),kind:'文件'};
+   return {key,stamp:collector,kind:'检测'};
+ }
+ return {key,stamp:validStamp(data.updatedAt,now),kind:'事件'};
+}
+function ageText(stamp,now){
+ if(!Number.isFinite(stamp)||!Number.isFinite(now))return '';
+ if(stamp>now)return '时间偏差';
+ const seconds=Math.floor((now-stamp)/1000);
+ if(seconds<5)return '刚刚';if(seconds<60)return seconds+'秒前';
+ const minutes=Math.floor(seconds/60);if(minutes<60)return minutes+'分钟前';
+ const hours=Math.floor(minutes/60);if(hours<24)return hours+'小时前';
+ return Math.floor(hours/24)+'天前';
+}
+function detailText(key,meta,now){
+ if(meta?.demo)return '演示';
+ if(meta&&Number.isFinite(meta.stamp))return meta.kind+' '+ageText(meta.stamp,now);
+ return {missing:'未收到数据',offline:'读取失败',unknown:'信号不明',stale:'观测已过期',preview:'静态预览'}[key]||'';
+}
+function sourceText(s,key){return ['poll','probe'].includes(s.source)?key==='running'?'进程探测':'文件 / 进程':'Hook'}
+let slots=[],nodes=new Map(),states=new Map(),transition=new Map(),configError=false;
+function configure(config){
+ slots=anchors.map(a=>({...a,...config.find(s=>s.slot===a.slot)}));nodes.clear();states.clear();transition.clear();$('stations').replaceChildren();
+ for(const s of slots){
+   const n=document.createElement('div');n.className='station';n.style.left=(s.x-91)+'px';n.style.top=(s.sprite<4?358:628)+'px';n.hidden=!s.enabled;n.dataset.slot=s.slot;n.dataset.agent=s.id;
+   const head=document.createElement('div');head.className='station-head';
+   const name=document.createElement('span');name.className='name';name.textContent=s.name;name.title=s.name;
+   const source=document.createElement('span');source.className='source';head.append(name,source);
+   const line=document.createElement('div');line.className='station-line';
+   const st=document.createElement('span');st.className='status';const dot=document.createElement('i');dot.className='dot';const label=document.createElement('span');st.append(dot,label);
+   const age=document.createElement('span');age.className='age';line.append(st,age);n.append(head,line);$('stations').append(n);
+   nodes.set(s.slot,{n,label,source,age});states.set(s.slot,'missing');set(s,'missing');
+ }
+}
+function set(s,result){
+ const meta=typeof result==='string'?{key:result}:result||{key:'unknown'};
+ let key=meta.key;if(!Object.hasOwn(status,key))key='unknown';
+ const previous=states.get(s.slot)||'missing';
+ if(['idle','ended','interrupted'].includes(key)&&['working','tool','waiting'].includes(previous))transition.set(s.slot,performance.now());else if(key!==previous)transition.delete(s.slot);
+ states.set(s.slot,key);const [label,color]=status[key],v=nodes.get(s.slot);
+ v.label.textContent=label;v.source.textContent=sourceText(s,key);const now=Date.now();
+ v.age.textContent=Number.isFinite(meta.stamp)?ageText(meta.stamp,now).replace('秒前','s').replace('分钟前','m').replace('小时前','h').replace('天前','d'):'';
+ v.n.setAttribute('aria-label',[s.name,label,sourceText(s,key),detailText(key,meta,now)].join(' '));
+ const ttl=['working','tool','waiting','recent'].includes(key)?ACTIVE_EVENT_TTL:HOOK_EVENT_TTL;
+ const freshness=Number.isFinite(meta.stamp)?Math.max(.5,1-Math.max(0,Date.now()-meta.stamp)/ttl*.5):.75;
+ v.n.style.setProperty('--fresh',String(freshness));v.n.style.setProperty('--state',color);v.n.dataset.active=String(isActive(key));v.n.dataset.state=key;v.n.dataset.actor=actorMode(key);
+ v.n.title=['poll','probe'].includes(s.source)?'文件/进程观测信号（非确认执行）':'最近一次 Hook 事件（非实时执行、非全部会话）';
+}
+function summary(){const a=slots.filter(s=>s.enabled).map(s=>states.get(s.slot));$('active').textContent=a.filter(isActive).length;$('recent').textContent=a.filter(x=>x==='recent').length;$('waiting').textContent=a.filter(x=>x==='waiting').length;$('unknown').textContent=a.filter(x=>unknownStates.has(x)).length}
+async function readJson(name){
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),2500);
+ try{
+   const u=new URL(name,location.href);u.searchParams.set('_',String(Date.now()));
+   const r=await fetch(u,{cache:'no-store',signal:c.signal});
+   // Only a missing file permits legacy fallback. JSON null is an invalid document.
+   if(r.status===404)return null;
+   if(!r.ok)throw Error('read');
+   const data=await r.json();
+   if(data===null)throw Error('invalid JSON document');
+   return data;
+ }finally{clearTimeout(timer)}
+}
+const demo=new URLSearchParams(location.search).get('demo')==='1';let demoTick=0;
+async function init(){let config=validateConfig(null);if(!demo&&location.protocol!=='file:'){try{const data=await readJson('agenttown-config.json');config=validateConfig(data);animationFps=validateFps(data)}catch{configError=true}}configure(config);summary();poll()}
+async function readMirror(){
+ try{return {snapshot:await readJson('mirror-observations.json')}}catch{return {error:true}}
+}
+async function observe(s,mirror){
+ const name=s.source==='poll'?'agents.json':s.source==='probe'?'probe-agents.json':s.id+'.json';
+ const decode=data=>observation(s,data,Date.now());
+ if(s.source!=='local'&&s.source!=='probe'){
+   if(mirror.error)return 'offline';
+   if(mirror.snapshot!==null){
+     const row=mirrorEntry(mirror.snapshot,name,Date.now());
+     return row.state==='ok'?decode(row.data):row.state==='stale'?{key:'stale',stamp:validStamp(mirror.snapshot.updatedAt,Date.now()),kind:'镜像'}:row.state;
+   }
+ }
+ try{const data=await readJson(name);return data===null?'missing':decode(data)}catch{return 'offline'}
+}
+async function poll(){
+ if(!document.hidden){
+   const enabled=slots.filter(s=>s.enabled);
+   if(demo){
+     const hook=['working','waiting','ready','tool','idle','working','idle','missing'];
+      const pollStates=['recent','quiet','running','missing','recent','quiet','recent','running'];
+     enabled.forEach((s,i)=>set(s,{key:(['poll','probe'].includes(s.source)?pollStates:hook)[(i+demoTick)%8],demo:true}));demoTick++;
+     $('mode').textContent='演示数据';$('mode').dataset.demo='true';
+   }else if(location.protocol==='file:'){
+     enabled.forEach(s=>set(s,'preview'));$('mode').textContent='离线预览';
+   }else{
+     const mirror=await readMirror();
+     // Share reads for group files; evaluate each Agent independently against the same observation.
+     const pending=new Map();
+     for(const s of enabled){
+       const name=s.source==='poll'?'agents.json':s.source==='probe'?'probe-agents.json':null;
+       if(name&&(s.source==='probe'||(!mirror.error&&mirror.snapshot===null))&&!pending.has(name))pending.set(name,readJson(name).then(data=>({data})).catch(()=>({error:true})));
+     }
+     await Promise.all(enabled.map(async s=>{
+       const name=s.source==='poll'?'agents.json':s.source==='probe'?'probe-agents.json':null;
+       if(name&&pending.has(name)){
+         const r=await pending.get(name);set(s,r.error?'offline':r.data===null?'missing':observation(s,r.data,Date.now()));
+       }else set(s,await observe(s,mirror));
+     }));
+     $('mode').textContent=configError?'配置无效 · 已使用默认工位':mirror.error?'镜像不可读':mirror.snapshot===null?'本地观测':'最近观测';
+   }
+   summary();
+ }
+ setTimeout(poll,demo?5000:2000);
+}
+// One canvas for all moving layers. Empty chairs and dark monitors live in the static source art.
+const g=$('fx').getContext('2d'),motion=matchMedia('(prefers-reduced-motion: reduce)');let nextFrame=null,lastRate=0;
+function frameDue(ms,fps){if(nextFrame===null||fps!==lastRate){nextFrame=ms;lastRate=fps}if(ms+.25<nextFrame)return false;const interval=1000/fps;nextFrame+=interval;if(nextFrame<=ms)nextFrame=ms+interval;return true}
+document.addEventListener('visibilitychange',()=>{nextFrame=null});
+function glow(x,y,r,c,a){g.save();g.globalAlpha=a;const v=g.createRadialGradient(x,y,0,x,y,r);v.addColorStop(0,c);v.addColorStop(1,'transparent');g.fillStyle=v;g.fillRect(x-r,y-r,r*2,r*2);g.restore()}
+function drawScreen(s,key,t){if(!isActive(key)&&key!=='waiting'&&key!=='recent')return;const [x,y,w,h]=s.screen,c=status[key][1];g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle='#10222c';g.globalAlpha=.89;g.fillRect(x,y,w,h);g.globalAlpha=1;if(isActive(key)){g.fillStyle='#264451';g.fillRect(x+4,y+4,18,h-8);for(let i=0;i<6;i++){g.globalAlpha=.48+(i%3)*.12;g.fillStyle=i%3===0?'#e2bd93':c;const span=16+((i*13+Math.floor(t*3+s.sprite*2)*7)%43);g.fillRect(x+28,y+6+i*6,span,2)}g.globalAlpha=.12;g.fillStyle=c;g.fillRect(x,y+(t*13+s.sprite*7)%h,w,3)}else{g.globalAlpha=.6;g.fillStyle=c;g.fillRect(x+14,y+h/2-1,w-28,2);g.beginPath();g.arc(x+w/2,y+h/2,5,0,Math.PI*2);g.fill()}g.restore()}
+// All figures use local coordinates relative to the desk surface.
+const wardrobe=[
+ ['#27334a','#526386','#271e28','#674139','phones'],
+ ['#7a4233','#db8461','#66382c','#b97747','bun'],
+ ['#39463e','#7b9380','#251c24','#644c42','crop'],
+ ['#64445b','#ae7892','#5e3441','#ae6357','bob'],
+ ['#1d3346','#426d86','#191b27','#4b3441','phones'],
+ ['#694531','#b58b57','#39232a','#734940','cap'],
+ ['#715441','#d9b892','#472532','#924836','bun'],
+ ['#214049','#448685','#392731','#905638','crop']
+];
+function oval(x,y,w,h,c){
+ g.beginPath();g.ellipse(x,y,w,h,0,0,Math.PI*2);g.fillStyle=c;g.fill();
+}
+function shape(d,c){g.fillStyle=c;g.fill(new Path2D(d))}
+function stroke(d,c,w=1){
+ g.beginPath();g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.stroke(new Path2D(d));
+}
+function silk(x,y,x2,y2,...colors){
+ const v=g.createLinearGradient(x,y,x2,y2);
+ colors.forEach((c,i)=>v.addColorStop(i/(colors.length-1),c));return v;
+}
+function head(i,t,key){
+ const [dark,light,hair,shine,style]=wardrobe[i];
+ const rim=key==='waiting'?'#ffc36e':'#91dbef';
+ g.save();
+ const nod=Math.sin(t*.84+i)*.026+Math.pow(Math.max(0,Math.sin(t*.54+i)),14)*.085;
+ g.rotate(nod);g.translate(0,-14);
+ oval(0,1,15,17,'#ae644a');
+ for(const sign of [-1,1])oval(15*sign,4,2.5,4,'#d5875c');
+ const brush=silk(-16,6,17,-5,hair,shine,hair,hair,shine,'#efac61');
+ if(style==='bun'){
+   oval(-5,-17,10,9,brush);stroke('M-14 -19 Q-9 -29 3 -21','#ffce87',1.2);
+ }
+ shape('M-15 6 Q-21 -9 -10 -15 Q3 -23 15 -11 Q21 -5 15 8 L12 5 Q10 13 6 15 L7 12 Q0 17 -9 13 L-9 16 Q-14 10 -15 6',brush);
+ for(let n=-2;n<=2;n++){
+   const x=n*5;
+   stroke('M'+x+' -13 q'+(n*3-3)+' 8 '+(n*2)+' 18',hair+'84',1.25);
+ }
+ stroke('M-13 -12 Q-1 -24 12 -13 Q18 -9 17 0','#ffc37aac',1.3);
+ stroke('M-16 -6 Q-18 1 -15 6',rim,1);
+ if(style==='phones'){
+   stroke('M-17 4 C-21 -24 20 -24 17 4','#191d2d',4);
+   stroke('M-17 2 C-21 -25 20 -25 17 2','#b69e83',1);
+   for(const k of [-1,1]){
+     oval(16*k,4,4,7,'#171a27');oval(17*k,3,2,5,light);oval(18*k,3,.8,3,rim);
+   }
+ }else if(style==='cap'){
+   shape('M-17 1 Q-19 -18 -2 -19 Q16 -20 18 -1 L8 2 Q3 -6 -5 2Z',silk(-14,4,8,-19,dark,light,'#fed59d'));
+   stroke('M-13 2 L12 2',light,3);
+ }else if(style==='bob'){
+   shape('M-14 -10 Q-21 -5 -18 18 Q-2 23 19 17 Q17 6 17 -2Z',brush);
+   stroke('M-13 -8 Q-19 1 -16 14','#ec9564',1);
+ }else if(style==='crop'){
+   shape('M-17 1 L-20 -9 L-15 -8 L-11 -18 L-6 -15 L-2 -22 L2 -17 L12 -19 L10 -14 L19 -11 L15 -6Z',brush);
+ }
+ g.restore();
+}
+function sip(s,key,t){
+ if(key!=='waiting'||motion.matches)return 0;
+ return Math.pow(Math.max(0,Math.cos((t+s.sprite*1.7)*.71)),4);
+}
+function seated(s,key,t){
+ const i=s.sprite,[dark,light]=wardrobe[i],x=s.chair,y=s.base-17;
+ const busy=isActive(key),waiting=key==='waiting',phase=t+i*1.93;
+ g.save();g.translate(x,y);
+ oval(0,75,39,4,'#21142152');
+ for(const k of [-1,1]){
+   g.save();g.scale(k,1);
+   stroke('M10 41 Q22 44 19 71','#292333',10);
+   stroke('M19 72 l7 1','#39252b',7);
+   stroke('M17 75 l12 0','#ca9e78',1.6);
+   g.restore();
+ }
+ const breath=Math.sin(phase*1.8)*.65;
+ g.translate(0,breath-8);
+ const stretch=busy?Math.pow(Math.max(0,Math.sin(phase*.39)),14):0;
+ const cloth=silk(-27,0,26,-9,'#8db9c3',light,dark,dark,light,'#f5b170');
+ shape('M-23 35 L-26 -3 Q-27 -14 -11 -17 L11 -17 Q25 -14 25 -3 L23 35Z',cloth);
+ for(const k of [-1,1]){
+   g.save();g.scale(k,1);
+   const lift=busy?Math.sin(phase*13+k)*1.2:0;
+   const drink=k===1?sip(s,key,t):0;
+   const handY=5+lift-stretch*8-29*drink;
+   const handX=waiting&&k===1?41-17*drink:32;
+   stroke('M20 -7 Q38 19 '+handX+' '+handY,dark,10);
+   stroke('M22 -10 Q35 13 '+handX+' '+(handY-2),light,4);
+   oval(handX,handY,4,2.8,'#e7a06e');
+   g.restore();
+ }
+ g.translate(2+stretch*3,-19+stretch*2);
+ shape('M-17 3 Q-9 12 0 15 Q13 11 18 3 L10 -2 L-10 -2Z',dark);
+ stroke('M-17 2 Q0 15 17 2',light,2);
+ head(i,phase,key);g.restore();
+ // Repaint the chair and glass rail in front of the seated body.
+ g.save();g.translate(x,y);
+ g.clip(new Path2D('M-19 -31 Q-19 -35 -15 -35 H12 Q19 -35 18 -23 L14 -18 L24 -17 L27 -12 L22 25 L22 35 L33 38 L28 48 H-29 L-28 39 L-21 31 L-26 -11 L-23 -18 L-14 -18Z'));
+ g.drawImage(art,x-34,y-36,68,86,-34,-36,68,86);
+ if(night){g.fillStyle='rgba(20,20,45,'+night*.49+')';g.fillRect(-34,-36,68,86)}
+ g.restore();
+ if(i<4){
+   g.drawImage(art,x-50,250,100,6,x-50,250,100,6);
+   if(night){g.fillStyle='rgba(20,20,45,'+night*.49+')';g.fillRect(x-50,250,100,6)}
+ }
+ glow(x+10,y-45,37,waiting?'#ffc36e':'#c3ebff',.09);
+}
+function departing(s,key,t,ms){
+ const start=transition.get(s.slot);
+ const p=Math.max(0,(ms-start)/3900);
+ const dir=s.sprite%2?-1:1,x=s.chair+dir*(30+84*p),y=s.floor;
+ const [dark,light]=wardrobe[s.sprite];
+ const step=Math.sin(p*10*Math.PI),stride=p<1?step*12:0;
+ g.save();g.translate(x,y);g.scale(dir,1);
+ oval(0,-1,24,3,'#21162466');
+ g.translate(0,-Math.abs(step)*2);
+ for(const sign of [-1,1]){
+   const dx=sign*(6+stride),dy=Math.max(0,sign*Math.cos(p*10*Math.PI))*5*(p<1);
+   stroke('M'+sign*6+' -39 Q'+(dx+5)+' -21 '+dx+' '+(-5-dy),'#282432',9);
+   stroke('M'+dx+' '+(-4-dy)+' l6 0','#ba8861',5);
+ }
+ stroke('M-10 -67 Q-21 -60 '+(-17+stride*.45)+' -43',dark,8);
+ oval(-17+stride*.45,-41,3,4,'#cb8758');
+ shape('M-15 -36 Q-21 -76 -7 -76 H7 Q19 -75 16 -36Z',silk(-18,0,17,0,light,dark,light));
+ stroke('M12 -69 Q25 -52 '+(18-stride*.45)+' -42',dark,8);
+ oval(18-stride*.45,-40,3,4,'#cb8758');
+ shape('M-14 -67 Q-5 -76 9 -67 L10 -42 Q-2 -37 -15 -42Z',silk(-14,0,10,0,'#75472f','#402e30','#291f26'));
+ stroke('M-13 -59 Q-4 -55 8 -59 M-10 -47 L5 -47','#b47a4c',1.2);
+ shape('M-4 -60 H0 V-55 H-4Z','#e2b16f');
+ g.translate(0,-74);g.scale(.89,.89);head(s.sprite,t,key);g.restore();
+}
+function drawActor(s,key,t,ms){
+ const mode=actorMode(key);
+ if(key==='ready'||key==='running'){seated(s,key,t);return}
+ if(mode==='standby'){
+   const start=transition.get(s.slot);
+   if(start!=null&&!motion.matches&&ms-start<3900){
+     g.save();g.globalAlpha=Math.min(1,(3900-ms+start)/600);departing(s,key,t,ms);g.restore();
+   }
+ }else if(mode!=='absent')seated(s,key,t);
+}
+// One recently finished round may occupy the sofa. Keep the other desks empty.
+function lounge(t,ms){
+ const s=slots.find(s=>s.enabled&&states.get(s.slot)==='idle'&&transition.has(s.slot)&&ms-transition.get(s.slot)>3900&&ms-transition.get(s.slot)<44000);
+ if(!s||motion.matches)return;
+ const elapsed=ms-transition.get(s.slot);
+ const [dark,light]=wardrobe[s.sprite];
+ g.save();g.globalAlpha=Math.min(1,(elapsed-3900)/800,(44000-elapsed)/1200);
+ g.translate(1990,572);
+ oval(-15,46,28,4,'#1e14265e');
+ for(const sign of [-1,1]){
+   const x=sign*8;
+   stroke('M'+x+' 1 l-17 11 l-5 30','#302738',11);
+   stroke('M'+(x-22)+' 42 l-7 1','#845239',7);
+ }
+ shape('M-19 4 Q-17 -32 1 -38 Q22 -37 16 7Z',silk(-19,0,17,0,light,dark,light));
+ stroke('M10 -26 Q8 8 -23 -8',dark,9);oval(-23,-8,4,3,'#e8a472');
+ g.translate(0,-33);g.rotate(-.19);head(s.sprite,t,'idle');g.restore();
+}
+let period='',night=0;
+function studioClock(date){
+ const h=date.getHours(),m=date.getMinutes(),hour=h+m/60;
+ const pad=n=>String(n).padStart(2,'0');
+ $('clock').textContent=pad(h)+':'+pad(m);
+ $('date').textContent=(date.getMonth()+1)+' 月 '+date.getDate()+' 日\n星期'+'日一二三四五六'[date.getDay()];
+ const next=hour<5||hour>=19?'夜间':hour<9?'清晨':hour<16?'白天':'黄昏';
+ night=Math.max(0,Math.min(1,(hour-17.5)/2), Math.min(1,(6-hour)/2));
+ if(next!==period){
+   period=next;$('period').textContent=period+' · 预览版';
+   stage.style.setProperty('--tone',{'清晨':'saturate(.68) brightness(1.08)','白天':'saturate(.72) brightness(1.13)','黄昏':'none','夜间':'saturate(.8) brightness(.78)'}[period]);
+ }
+}
+function atmosphere(t){
+ if(night){
+   g.fillStyle='rgba(19,28,65,'+night*.33+')';g.fillRect(0,0,W,H);
+   g.fillStyle=silk(0,47,0,264,'rgba(9,16,52,'+night*.88+')','rgba(39,40,86,'+night*.72+')','rgba(32,31,70,0)');
+   for(const [x,w] of [[525,139],[675,192],[880,182],[1145,107],[1266,256],[1536,208],[1757,126],[1897,47]])g.fillRect(x,54,w,208);
+   for(const x of [369,697,1012,1416,1764,1964,2088]){
+     glow(x,x===369?529:x===2088?181:x===1964?449:482,65,'#ffb057',.31*night);
+     if(x>400&&x<1800)glow(x,215,58,'#ffb05c',.28*night);
+   }
+ }
+ for(let i=0;i<126;i++){
+   const x=531+(i*197)%1355,y=405+(i*41)%62;
+   if((x>1050&&x<1152)||[668,873,1258,1529,1751].some(v=>Math.abs(v-x)<9))continue;
+   g.fillStyle='rgba(255,215,142,'+(.17+.46*night)*(.6+.4*Math.sin(t*.63+i*9))+')';
+   g.fillRect(x,y,1.6,2);
+ }
+ // Small wind-blown leaves at the top of the existing plants.
+ for(const [x,y] of [[773,226],[1179,246],[1517,242],[769,500],[1185,522],[1538,516]]){
+   for(let k=0;k<3;k++){
+     g.save();g.translate(x,y);g.rotate(k*1.01-1+Math.sin(t*.88+x+k)*.12);
+     shape('M0 0 Q-9 -12 1 -20 Q6 -10 0 0',silk(-3,0,4,-15,'#3a3920','#827622','#c3a347'));
+     g.restore();
+   }
+ }
+ // Two drifting banks of haze clipped to individual window panes.
+ g.save();g.beginPath();
+ for(const [x,w] of [[525,139],[675,192],[880,182],[1145,107],[1266,256],[1536,208]])g.rect(x,58,w,111);
+ g.clip();
+ for(let i=0;i<3;i++){
+   g.save();g.translate(380+((t*2.6+480*i)%1530),91+i*18);g.scale(1,.095);
+   glow(0,0,176,'#ffdcb8',.14*(1-night));g.restore();
+ }
+ g.restore();
+}
+function steam(s,t,key){
+ const drink=sip(s,key,t);
+ const x=key==='waiting'?s.chair+46-26*drink:s.screen[0]+s.screen[2]+15,y=s.base-20-28*drink;
+ g.save();g.translate(x,y);
+ oval(0,0,8,1.5,'#311920aa');
+ stroke('M4 -8 Q13 -8 5 -3','#c58659',1.7);
+ shape('M-5 -10 H5 L4 0 H-4Z',silk(-5,0,5,0,'#edb781','#9a5134','#ebac65'));
+ oval(0,-10,5,1.6,'#ffd49b');oval(0,-10,4,1,'#583525');
+ for(let k=0;k<2;k++){
+   const p=(t*.34+k*.5+s.sprite*.17)%1;
+   g.save();g.translate(Math.sin(p*6+k)*2,-10-p*17);
+   stroke('M0 0 q-4 -4 0 -8 t1 -8','rgba(255,238,218,'+Math.sin(p*Math.PI)*.42+')',1.25);g.restore();
+ }
+ g.restore();
+}
+function frame(ms){
+ requestAnimationFrame(frame);
+ if(document.hidden){nextFrame=null;return}
+ const occupied=slots.some(s=>s.enabled&&(isActive(states.get(s.slot))||states.get(s.slot)==='waiting'||ms-transition.get(s.slot)<44000));
+ if(!g||!frameDue(ms,motion.matches?2:occupied?animationFps:Math.min(8,animationFps))||!art.naturalWidth)return;
+ const t=motion.matches?0:ms/1000;
+ g.clearRect(0,0,W,H);atmosphere(t);lounge(t,ms);
+ for(const s of slots){
+   if(!s.enabled)continue;
+   const key=states.get(s.slot)||'missing';
+   drawScreen(s,key,t);drawActor(s,key,t,ms);
+   if(isActive(key)||key==='waiting')steam(s,t,key);
+ }
+}
+studioClock(new Date());setInterval(()=>studioClock(new Date()),10000);
+configure(validateConfig(null));summary();init();requestAnimationFrame(frame);
+</script></body></html>
